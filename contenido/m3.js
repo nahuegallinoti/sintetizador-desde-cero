@@ -13,14 +13,14 @@ El **[[período]]** es cuánto dura un ciclo:
 La **[[amplitud]]** es el tamaño de la oscilación. La oís como volumen.
 
 Movelas por separado mientras suena.`,{shapes:false,spec:false}),
-Q("Pasás de 220 a 440 Hz sin tocar la amplitud. ¿Qué cambia?",["Suena una octava más agudo, con el mismo nivel eléctrico","Suena el doble de fuerte","La onda viaja el doble de rápido"],0,"Duplicar la frecuencia es subir una **[[octava]]**. La velocidad del sonido en el aire, unos 343 m/s, no cambia."),
+Q("Pasás de 220 a 440 Hz sin tocar la amplitud. ¿Qué cambia?",["Suena la misma nota, pero más aguda, con el mismo nivel eléctrico","Suena el doble de fuerte","La onda viaja el doble de rápido"],0,"Duplicar la frecuencia es subir una **[[octava]]**. La velocidad del sonido en el aire, unos 343 m/s, no cambia.","El doble de frecuencia"),
 T("Tres maneras de decir cuánto mide",`Una onda no tiene un solo voltaje, así que hay tres medidas y conviene no confundirlas:
 
 - **Pico**: desde el centro hasta el máximo.
 - **Pico a pico** (Vpp): desde el mínimo hasta el máximo. Es lo que se lee en el osciloscopio.
 - **[[valor eficaz|Eficaz]]** (RMS): el voltaje continuo que entregaría la misma potencia. Es lo que marca un multímetro en alterna y lo que aparece en las hojas de datos de audio.
 
-Para una senoidal:
+Para una onda **senoidal**, la curva suave que dibujamos como alterna en el tema 3:
 
 {{V eficaz = V pico ÷ √2 ≈ 0,707 × V pico}}
 
@@ -29,7 +29,7 @@ T("De la frecuencia a la nota",`El oído percibe **proporciones**, no diferencia
 
 La octava se divide en 12 [[semitono|semitonos]], y cada uno multiplica la frecuencia por la misma cantidad: 1,0595 (la raíz doceava de 2). El La de referencia es 440 Hz.
 
-Esto tiene una consecuencia práctica: una perilla de pitch lineal concentra casi todas las notas en un extremo. La vas a corregir por software en la lección 42.`),
+Esto tiene una consecuencia práctica: una perilla lineal (tema 16) que controle la nota concentra casi todas las notas en un extremo. La vas a corregir por software en la lección 42.`),
 {k:"q",t:"Hacé la cuenta",...N("Un ciclo dura 2,5 ms. ¿Cuál es la frecuencia en hercios?",400,"Hz","1 ÷ 0,0025 = 400 Hz.",.02)},
 R("Los sonidos se generan digitalmente con frecuencias exactas.","Cómo percibís el volumen depende también de la frecuencia: a igual amplitud, 100 Hz suena mucho más débil que 1000 Hz, y los parlantes chicos casi no reproducen graves."),
 Y(1,`La perilla de **pitch** controla la frecuencia y la de **volumen**, la amplitud. En las etapas analógicas, el rango útil va de unos 30 Hz a unos pocos kilohercios.`)],
@@ -43,17 +43,17 @@ I("ondas","Escuchá las cuatro clásicas",`- **Senoidal**: la más pura, casi un
 - **Diente de sierra**: brillante y llena, la favorita de los sintetizadores.
 
 Abajo, las barras muestran sus ingredientes. En unas lecciones vas a saber leerlas.`),
-Q("Dos ondas de 220 Hz, una senoidal y otra cuadrada. ¿Qué comparten?",["La altura","El timbre","La forma"],0,"Misma frecuencia de repetición, misma nota."),
-T("Por qué empezamos por la cuadrada",`Una onda cuadrada solo necesita dos niveles: alto y bajo. Un chip digital, que solo sabe entregar 0 o 3,3 V, la produce de forma natural. Una senoidal analógica limpia es mucho más difícil.
+Q("Dos ondas de 220 Hz, una senoidal y otra cuadrada. ¿Qué comparten?",["La altura","El timbre","La forma"],0,"Misma frecuencia de repetición, misma nota.","Misma nota, distinta forma"),
+T("Por qué empezamos por la cuadrada",`Una onda cuadrada solo necesita dos niveles: alto y bajo. Un **chip** digital (tema 22), que solo sabe entregar 0 o 3,3 V, la produce de forma natural. Una senoidal analógica limpia es mucho más difícil.
 
 Se define por su **[[ciclo de trabajo]]**: la parte del tiempo que pasa en alto. 50 % es la cuadrada simétrica. Otros valores dan un sonido más nasal.`),
 I("ondas","Afiná el pulso",`Movés el **ciclo de trabajo** y la nota no cambia, pero sí el timbre. Escuchá mientras lo llevás de 50 % a 10 %: de hueco a nasal, casi un oboe.
 
-Mirá los armónicos: en 50 % faltan todos los pares; en 33 % falta uno de cada tres; en 25 %, uno de cada cuatro.
+Las barras son los ingredientes del sonido. Fijate que al mover el pulso unas crecen y otras desaparecen: por eso cambia el timbre. Se llaman **armónicos**, y en el tema 26 los vas a ver uno por uno.
 
-Si un LFO mueve este control despacio, el sonido parece tener dos osciladores. Se llama **modulación de ancho de pulso** y está en casi todos los sintetizadores.`,{s:"cuadrada",f:165}),
-P("Una cuadrada que no es simétrica","El oscilador que vas a construir pasa alrededor del 42 % del tiempo en alto y el resto en bajo. ¿Se nota?","Apenas. Suena un poco más llena que la simétrica porque aparecen armónicos pares débiles, que al 50 % exacto se cancelan. Es una característica del chip, no un defecto tuyo."),
-Y(1,`El oscilador analógico te va a dar una cuadrada. El motor digital de la Raspberry Pi podrá generar todas las demás.`)],
+Si algo mueve este control despacio y sin parar, el sonido parece tener dos osciladores. Se llama **modulación de ancho de pulso** y está en casi todos los sintetizadores.`,{s:"cuadrada",f:165}),
+P("Una cuadrada que no es simétrica","El oscilador que vas a construir pasa alrededor del 42 % del tiempo en alto y el resto en bajo. ¿Se nota?","Apenas. Suena un poco más llena que la simétrica, porque aparecen ingredientes que al 50 % exacto se cancelan. Es una característica del circuito, no un defecto tuyo."),
+Y(1,`El oscilador que vas a armar con componentes da una cuadrada. Las demás formas las va a crear un programa, en la computadora chiquita que lleva el instrumento: la Raspberry Pi (tema 45).`)],
 ev:[O("¿Qué onda alterna solo entre dos niveles?",["Cuadrada","Triangular","Senoidal"],0,"Por eso es fácil de generar con lógica digital."),O("Un ciclo de trabajo del 25 % significa que la señal…",["Está en alto un cuarto del ciclo","Tiene un cuarto de volumen","Va cuatro veces más lento"],0,"La frecuencia no cambia, solo la proporción alto/bajo.")]};
 
 LEC[22]={steps:[
@@ -73,9 +73,9 @@ E("schmitt","Los umbrales del 74HC14",`La entrada sube y baja despacio. La salid
 A 3,3 V los valores típicos son **1,8 V** al subir y **1,0 V** al bajar. No están centrados.`),
 B("inversor","Probalo en la protoboard","Es tu primer chip: va a caballo de la ranura para que las patas enfrentadas no se toquen."),
 K("Pieza por pieza",[["74HC14","Lee la pata 1 y pone lo contrario en la pata 2.","Sobre la ranura: cada pata en su propia tira.","En un solo lado, las patas 1 y 14 compartirían columna y quedarían en corto."],["Condensador de 100 nF (desacoplo)","Reserva de energía pegada al chip.","Entre VCC y GND, lo más cerca posible.","El simulador no lo echa de menos. El chip real, con cables largos, puede conmutar mal."],["Potenciómetro","Fabrica un voltaje de entrada entre 0 y 3,3 V.","Como divisor, con el cursor a la pata 1.","Sin nada conectado, la entrada queda **flotante**: lee lo que capte del ambiente."],["Resistencia y LED","Muestran el estado de la salida.","En serie desde la pata 2 a GND.","Sin resistencia, el chip entrega demasiada corriente: su límite absoluto es 25 mA por pata."]]),
-Q("La entrada está en 1,4 V y la salida está alta. ¿Qué pasó antes?",["La entrada venía subiendo desde abajo y aún no llegó a 1,8 V","La entrada venía bajando desde 3 V","No se puede saber si el chip funciona"],0,"Entre los umbrales conserva el estado. Salida alta significa que la entrada venía de la zona baja."),
+Q("La entrada está en 1,4 V y la salida está alta. ¿Qué pasó antes?",["La entrada venía subiendo desde abajo y aún no llegó a 1,8 V","La entrada venía bajando desde 3 V","No se puede saber si el chip funciona"],0,"Entre los umbrales conserva el estado. Salida alta significa que la entrada venía de la zona baja.","Adiviná el pasado"),
 R("Usa los umbrales típicos (54,7 % y 29,6 % de la alimentación), interpolados de la hoja de datos.","El fabricante garantiza un rango amplio: a 4,5 V, el umbral de subida puede estar entre 1,7 y 3,15 V. Dos chips de la misma bolsa pueden diferir de forma audible. En la lección 24 vas a ver qué hace eso con la nota."),
-Y(1,`Uno de estos seis inversores será tu primer oscilador. Los otros cinco quedan libres para un segundo oscilador, un LFO o para dar más corriente a la salida.`)],
+Y(1,`Uno de estos seis inversores será tu primer oscilador. Los otros cinco quedan libres para un segundo oscilador, para uno muy lento que mueva a los demás (un LFO, tema 33) o para dar más corriente a la salida.`)],
 ev:[O("¿Qué son las patas 14 y 7 del 74HC14?",["Alimentación y GND","Dos salidas","Entrada y salida del sexto inversor"],0,"El símbolo de los esquemas suele omitirlas, pero siempre hay que conectarlas."),O("¿Para qué sirven dos umbrales en lugar de uno?",["Para que el ruido no provoque cambios repetidos","Para gastar menos","Para tener dos salidas"],0,"Y también, como verás, para poder oscilar.")]};
 
 LEC[23]={steps:[
@@ -93,10 +93,10 @@ T("Darle tiempo con R y C",`Ponemos una resistencia en el camino de vuelta y un 
 E("osc","Seguí la corriente",`Va unas 500 veces más lento que la realidad. Mirá los puntos en la resistencia: cambian de sentido cada vez que la salida se invierte.
 
 El condensador nunca llega a 0 ni a 3,3 V. Rebota entre los dos umbrales.`),
-Q("¿Qué descarga al condensador?",["La salida del mismo inversor, que está en 0 V, a través de R","La entrada del inversor, que absorbe corriente","El GND al que está conectado"],0,"La entrada solo mira: casi no toma corriente. La que carga y descarga es la **salida**. Y el otro extremo de C está siempre en GND, así que por ahí no se va nada solo."),
+Q("¿Qué descarga al condensador?",["La salida del mismo inversor, que está en 0 V, a través de R","La entrada del inversor, que absorbe corriente","El GND al que está conectado"],0,"La entrada solo mira: casi no toma corriente. La que carga y descarga es la **salida**. Y el otro extremo de C está siempre en GND, así que por ahí no se va nada solo.","¿Quién lo descarga?"),
 B("bucle","Cerrá el bucle","El chip ya está alimentado y con sus entradas libres a masa. Faltan las dos piezas que lo hacen vivir."),
 P("Realimentar desde otro inversor","Si en vez de volver desde la pata 2 volvés desde la pata 4, la salida del inversor vecino, ¿también oscila?","No. Esa salida está fija, porque nadie mueve su entrada. El condensador se carga hasta ese nivel y todo se detiene.\n\nPara que haya bucle, la salida que vuelve tiene que **depender** de la entrada a la que llega."),
-Y(1,`Vas a encontrar realimentación en todas partes: en el operacional para fijar la ganancia, en los filtros con resonancia, y en el eco digital.`)],
+Y(1,`Vas a encontrar realimentación en todas partes: en los filtros (temas 27 y 28), en los amplificadores (tema 32) y en el eco, que no es más que un sonido que vuelve a entrar más débil.`)],
 ev:[O("¿Por qué no oscila un inversor con la salida fija en alto y el condensador cargado?",["Porque nada hace volver la entrada por debajo del umbral","Porque le falta corriente","Porque el condensador se rompió"],0,"Sin descarga no hay ciclo."),O("¿Entre qué voltajes se mueve el condensador del oscilador, a 3,3 V?",["Entre los dos umbrales, 1,0 y 1,8 V aproximadamente","Entre 0 y 3,3 V","Siempre en 1,65 V"],0,"Cada vez que toca un umbral, la salida lo manda para el otro lado.")]};
 
 LEC[24]={steps:[
@@ -143,7 +143,7 @@ Fijate cómo cambia la sensibilidad: en el extremo agudo, un poquito de giro mue
 B("pitch","Montalo","Partís del oscilador sin su resistencia."),
 K("Pieza por pieza",[["Resistencia fija de 10 kΩ","Fija la nota más aguda y evita unir salida y entrada directamente.","Entre la pata 2 y un nodo libre.","Sin ella, con la perilla a cero el oscilador se descontrola."],["Nodo intermedio","Une la resistencia con el potenciómetro. Nada más.","En una columna vacía.","Si cae en la columna de otra pata del chip, estás conectando dos circuitos distintos."],["Potenciómetro de 100 kΩ","Agrega de 0 a 100 kΩ.","Pata 1 al nodo intermedio, cursor a la entrada.","Con uno de 10 kΩ solo llegarías a una octava de recorrido. Con 1 MΩ bajarías a unos 9 Hz, pero ajustar notas sería casi imposible."],["Puente entre 2 y 3","Seguridad si el cursor pierde contacto.","No va a GND.","Si lo llevás a GND, como en un divisor, roba corriente de carga y el oscilador se para en buena parte del giro."]]),
 {k:"q",t:"Hacé la cuenta",...N("Con k = 1,05 y C = 100 nF, ¿qué R total da 220 Hz? En kiloohmios.",43.3,"kΩ","R = 1 ÷ (1,05 × 220 × 0,000 000 1) = 43 290 Ω. O sea, 10 fijos y unos 33 del potenciómetro.",.04)},
-P("¿Y si uso esta perilla como un teclado?","¿Podrías poner un botón por nota, cada uno con su resistencia?","Sí, así funcionan muchos sintetizadores de juguete: cada tecla conecta una R distinta. El problema es la afinación: necesitás resistencias muy precisas y se desafina con la temperatura.\n\nPor eso el teclado de tu instrumento lo va a leer el ESP32, y la nota exacta la calculará el software."),
+P("¿Y si uso esta perilla como un teclado?","¿Podrías poner un botón por nota, cada uno con su resistencia?","Sí, así funcionan muchos sintetizadores de juguete: cada tecla conecta una R distinta. El problema es la afinación: necesitás resistencias muy precisas y se desafina con la temperatura.\n\nPor eso el teclado de tu instrumento lo va a leer una placa programable, el ESP32-S3 (tema 37), y la nota exacta la va a calcular un programa."),
 B("reto_octava","Un segundo oscilador","El chip tiene seis inversores y estás usando uno. Sumá otro que suene exactamente una octava abajo."),
 Y(1,`El módulo analógico tendrá esta perilla en el panel. Para que el ESP32 también pueda mover el pitch haría falta un oscilador controlado por **voltaje**: es una de las mejoras posibles cuando termines la primera versión.`)],
 ev:[O("Girás hacia más resistencia. ¿Qué pasa con la nota?",["Baja","Sube","No cambia"],0,"Más R, carga más lenta, menos ciclos por segundo."),O("¿Para qué está la resistencia fija de 10 kΩ?",["Para que la R total nunca llegue a cero","Para bajar el volumen","Para alimentar el potenciómetro"],0,"Pone un piso y, con eso, un techo a la frecuencia.")]};
@@ -157,13 +157,13 @@ A la lista de cantidades se la llama **[[espectro]]**.`),
 I("armonicos","Cociná un timbre",`Cada control es un armónico. Empezá por “Solo fundamental” y agregá de a uno mientras suena.
 
 Tocá “Hacia la cuadrada”: solo impares, cada vez más débiles (1, 1/3, 1/5…). Mirá cómo la suma se va poniendo cuadrada.`,null,true),
-Q("Una cuadrada simétrica de 220 Hz. ¿Tiene algo en 440 Hz?",["No, idealmente solo tiene armónicos impares","Sí, siempre","Solo si suena fuerte"],0,"440 es el segundo armónico, par. En la cuadrada perfecta se cancela."),
+Q("Una cuadrada simétrica de 220 Hz. ¿Tiene algo en 440 Hz?",["No, idealmente solo tiene armónicos impares","Sí, siempre","Solo si suena fuerte"],0,"440 es el segundo armónico, par. En la cuadrada perfecta se cancela.","Buscá el armónico"),
 T("Por qué importan las esquinas",`Un cambio brusco de voltaje necesita armónicos muy altos. Una onda suave, pocos. Por eso:
 
-- Flancos rápidos: sonido brillante.
+- Saltos rápidos de un nivel al otro (se llaman **flancos**): sonido brillante.
 - Formas redondeadas: sonido opaco.
 
-Y al revés: si le **quitás** armónicos altos a una cuadrada, sus esquinas se redondean. Eso es exactamente lo que hace un filtro.`),
+Y al revés: si le **quitás** armónicos altos a una cuadrada, sus esquinas se redondean. Eso es exactamente lo que hace un **filtro**, el próximo tema (27).`),
 P("Cuadrada real contra cuadrada ideal","Tu oscilador pasa el 42 % del tiempo en alto. ¿Sigue teniendo solo armónicos impares?","No. Al perder la simetría aparecen armónicos pares, débiles. El segundo ronda la cuarta parte de la fundamental. Le da un poco más de cuerpo."),
 Y(2,`Se llama **síntesis sustractiva**: partir de una onda rica en armónicos y quitar con un filtro lo que sobra. Es el método de la mayoría de los sintetizadores clásicos, y el del tuyo.`)],
 ev:[N("¿Cuál es el quinto armónico de 110 Hz, en hercios?",550,"Hz","5 × 110 = 550 Hz.",.01),O("Dos instrumentos tocan el mismo La. ¿Qué los distingue al oído?",["La mezcla de armónicos y cómo evoluciona","La frecuencia fundamental","La velocidad del sonido"],0,"La fundamental es la misma.")]};
@@ -206,7 +206,7 @@ Bajá el cutoff y vas a oír cómo se apaga el brillo mientras la nota sigue sie
 B("paso_bajo","Agregalo al oscilador","Dos componentes nuevos, los mismos valores que en el esquema."),
 K("Pieza por pieza",[["Resistencia de 4,7 kΩ","Limita la corriente que puede cargar a C.","En serie entre la salida del oscilador y el nodo filtrado.","Con un cable en su lugar no hay filtro, y el chip carga C directamente en cada flanco."],["Condensador de 100 nF a GND","Desvía a masa los cambios rápidos.","Del nodo filtrado a GND.","Sin él, la salida es igual a la entrada. Si lo ponés en serie en vez de a GND, obtenés un paso alto."],["Nodo de salida","De acá sale el sonido filtrado.","Entre R y C.","Si tomás la señal antes de R, oís la cuadrada original: las dos conviven."]]),
 {k:"q",t:"Hacé la cuenta",...N("R = 10 kΩ y C = 10 nF. ¿Frecuencia de corte en hercios?",1592,"Hz","1 ÷ (6,283 × 10 000 × 0,000 000 01) = 1592 Hz.",.03)},
-Y(2,`Este es el primer filtro de tu instrumento. Los sintetizadores clásicos usan cuatro etapas (24 dB por octava) y resonancia. La versión de una etapa sirve para entenderlo todo; la avanzada la vas a programar en la Raspberry Pi.`)],
+Y(2,`Este es el primer filtro de tu instrumento. Los sintetizadores clásicos usan cuatro etapas seguidas, que cortan mucho más fuerte: 24 dB por octava. Con una sola se entiende todo; la versión avanzada la vas a escribir como programa para la Raspberry Pi (tema 45).`)],
 ev:[O("¿El filtro paso bajo cambia la nota?",["No, cambia cuánto hay de cada armónico","Sí, la baja","Sí, la sube"],0,"Un filtro lineal no crea frecuencias nuevas. Solo cambia niveles y fases."),O("En la frecuencia de corte, la señal sale…",["Al 70,7 % de su amplitud","A cero","Igual que entró"],0,"Es la definición del punto de −3 dB.")]};
 
 LEC[28]={steps:[
@@ -221,7 +221,7 @@ Con el corte en 145 Hz, por debajo de la nota, también la fundamental pierde ni
 B("corte","Montalo","Partís del oscilador de nota fija para concentrarte en el filtro."),
 K("Pieza por pieza",[["Resistencia fija de 1 kΩ","Pone el corte más alto y protege la salida del chip.","Entre la pata 2 y el potenciómetro.","Sin ella, con la perilla a cero el condensador queda pegado a la salida."],["Potenciómetro de 10 kΩ","Mueve el corte.","Reóstato: patas 2 y 3 unidas.","Uno de 100 kΩ bajaría el corte hasta 16 Hz: en la mayor parte del giro no se oiría casi nada."],["Condensador de 100 nF","Igual que en el filtro fijo.","Del cursor a GND.","Con 10 nF, todo el rango se corre diez veces hacia arriba: de 1,4 a 16 kHz."]]),
 I("filtro","Barrido de filtro",`El efecto más reconocible de la música electrónica: abrir y cerrar el cutoff mientras suena. Probá con diente de sierra y una nota grave.`,{modes:false,f:55,fc:400}),
-T("Dos cosas que le faltan a este filtro",`**Pendiente.** Un RC cae 6 dB por octava: suave. Cada etapa que agregás suma otros 6. Con dos son 12, con cuatro 24, y ahí el corte se oye como un corte. No alcanza con encadenar RC sueltos, porque cada uno carga al anterior: entre etapas va un buffer.
+T("Dos cosas que le faltan a este filtro",`**Pendiente.** Un RC cae 6 dB por octava: suave. Cada etapa que agregás suma otros 6. Con dos son 12, con cuatro 24, y ahí el corte se oye como un corte. No alcanza con encadenar RC sueltos, porque cada uno carga al anterior, como la carga del divisor en el tema 17. Entre etapas hace falta un circuito que copie el voltaje sin cargarlo: un **buffer** (tema 32).
 
 **[[Resonancia]].** Si devolvés parte de la salida del filtro a su entrada, las frecuencias cercanas al corte se refuerzan entre sí y aparece un **pico**. Con más realimentación el pico crece, y al final el filtro oscila solo: una senoidal en la frecuencia del corte.
 

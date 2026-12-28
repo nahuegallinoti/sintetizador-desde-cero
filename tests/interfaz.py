@@ -21,6 +21,21 @@ def run(browser):
     page.get_by_text("Próximo cambio").click()
     assert "Descarga" in page.locator(".explain").inner_text()
 
+    # Arranque del tema con sus previos, y la pregunta con el circuito en la misma pantalla
+    page.evaluate("location.hash='leccion-2-1'")
+    assert page.locator(".puente .lk a").first.get_attribute("href") == "#leccion-1"
+    page.evaluate("location.hash='leccion-1-7'")
+    page.get_by_text("encendida", exact=True).wait_for()
+    page.locator(".prueba [data-h][aria-label^=Interruptor]").dispatch_event("click")
+    page.get_by_text("apagada", exact=True).wait_for()
+    page.locator(".prueba summary").click()
+    assert "volver" in page.locator(".prueba details").inner_text()
+    page.evaluate("location.hash='leccion-2-8'")
+    page.locator(".prueba [data-h][aria-label^=Interruptor]").dispatch_event("click")
+    page.wait_for_timeout(400)
+    outs = page.locator(".prueba .outs").inner_text().replace("\u00a0", " ")
+    assert "En la lamparita\n0 V" in outs, outs
+
     # Placa: pista, colocar por coordenada, deshacer y rehacer
     page.evaluate("location.hash='montaje-proto'")
     page.locator("[data-g=hint]").click()

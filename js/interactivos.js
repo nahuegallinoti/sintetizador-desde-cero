@@ -12,16 +12,19 @@ const ctlOf=(...c)=>{const n=el('<div class="ctl"></div>');n.append(...c);return
 const outOf=()=>el('<div class="outs"></div>');
 /* Fase sincronizada con el sonido: los gráficos avanzan con el reloj del audio */
 const WID={
-electrones(){
-  const cv=canvas(210,"Electrones en un cable"),o=outOf();let V=3,R=300,open=false;const N=70,E=Array.from({length:N},()=>({x:Math.random(),y:Math.random(),a:Math.random()*7}));
-  const n=box(cv,ctlOf(slider({l:"Voltaje de la pila",min:0,max:9,step:.1,v:V,u:"V"},v=>V=v),slider({l:"Resistencia",min:100,max:2000,step:10,v:R,u:"Ω"},v=>R=v)),rowOf(seg([["0","Circuito cerrado"],["1","Circuito abierto"]],"0",v=>open=v==="1")),o,el('<p class="note">Escala exagerada. En un cable de protoboard real, con 10 mA, la deriva media es de unos micrómetros por segundo. Lo que llega casi al instante es el empuje, no cada electrón.</p>'));
-  Loop.add(n,(dt,t)=>{const w=cv.clientWidth,h=210,d=Math.min(2,devicePixelRatio);cv.width=w*d;cv.height=h*d;const c=cv.getContext("2d");c.scale(d,d);c.fillStyle="#10161c";c.fillRect(0,0,w,h);const I=open?0:V/R,y0=35,H=125;
-    c.fillStyle="#3b2a1a";c.fillRect(0,y0,w,H);c.fillStyle="#8a5a2b";for(let i=0;i<w/38;i++)for(let j=0;j<3;j++){c.beginPath();c.arc(20+i*38+(j%2)*19,y0+22+j*40,8,0,7);c.fill()}
-    c.fillStyle="#ffd9a0";c.font="11px system-ui";c.textAlign="center";for(let i=0;i<w/38;i++)for(let j=0;j<3;j++)c.fillText("+",20+i*38+(j%2)*19,y0+26+j*40);
-    const sp=I*8,quiet=calm();for(const e of E){e.a+=(Math.random()-.5)*2;if(!quiet){e.x-=(sp+Math.cos(e.a)*.05)*dt;e.y+=Math.sin(e.a)*.12*dt*3;}e.x=(e.x+1)%1;if(e.y<.05||e.y>.95)e.a=-e.a;e.y=clamp(e.y,.04,.96);c.fillStyle="#6fd0ff";c.beginPath();c.arc(e.x*w,y0+e.y*H,4.5,0,7);c.fill()}
-    if(open){c.fillStyle="#10161c";c.fillRect(w*.62,y0-2,26,H+4)}
-    c.fillStyle="#9fb0bd";c.font="13px 'Atkinson Hyperlegible',system-ui";c.textAlign="left";c.fillText("Átomos de cobre fijos, electrones libres en celeste",10,20,w-20);if(I>1e-6){c.fillStyle="#6fd0ff";c.fillText("electrones ←",10,h-14);c.fillStyle="#f3c04b";c.textAlign="right";c.fillText("corriente convencional →",w-10,h-14,w*.56)}
-    if(((n.k=(n.k||0)+1)%8)===1)o.innerHTML=stats([["Corriente",I?fmt(I,"A"):"0 A"],["Electrones por segundo",I?(I/1.602e-19).toExponential(1).replace(".",",").replace(/e\+(\d+)/,(_,d)=>" × 10"+[...d].map(x=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[x]).join("")):"0"]])});return n},
+electrones(o={}){
+  // modo 1: solo empuje y movimiento. modo 2: voltaje y corriente, ya con unidades
+  const m2=o.modo===2,cv=canvas(210,"Electrones en un cable"),out=outOf();let V=m2?3.3:1.5,open=!m2;const N=70,Q=Array.from({length:N},()=>({x:Math.random(),y:Math.random(),a:Math.random()*7}));
+  const fuerza=v=>v<.1?"ninguna":v<1.2?"floja":v<2.6?"media":v<4?"fuerte":"muy fuerte";
+  const n=box(rowOf(seg([["1","Circuito abierto"],["0","Circuito cerrado"]],open?"1":"0",v=>open=v==="1","Estado del circuito")),cv,ctlOf(m2?slider({l:"Voltaje de la fuente",min:0,max:5,step:.1,v:V,u:"V"},v=>V=v):slider({l:"Fuerza de la pila",min:0,max:5,step:.1,v:V,f:fuerza},v=>V=v)),out,el('<p class="note">Escala exagerada: en un cable real cada electrón avanza menos de un milímetro por segundo. La lamparita enciende al instante porque empiezan a moverse todos a la vez, no porque uno llegue corriendo desde la pila.</p>'));
+  Loop.add(n,dt=>{const[c,w]=lienzo(cv,210),I=open?0:V/33,y0=35,H=125;
+    c.fillStyle="#3b2a1a";c.fillRect(0,y0,w,H);
+    for(let i=0;i<w/38;i++)for(let j=0;j<3;j++){const x=20+i*38+(j%2)*19,y=y0+22+j*40;c.fillStyle="#8a5a2b";c.beginPath();c.arc(x,y,8,0,7);c.fill();c.fillStyle="#ffd9a0";c.textAlign="center";c.fillText("+",x,y+4)}
+    const sp=I*1.1,quiet=calm();for(const e of Q){e.a+=(Math.random()-.5)*2;if(!quiet){e.x-=(sp+Math.cos(e.a)*.05)*dt;e.y+=Math.sin(e.a)*.36*dt}e.x=(e.x+1)%1;if(e.y<.05||e.y>.95)e.a=-e.a;e.y=clamp(e.y,.04,.96);c.fillStyle="#6fd0ff";c.beginPath();c.arc(e.x*w,y0+e.y*H,4.5,0,7);c.fill()}
+    c.fillStyle="#9fb0bd";c.font="13px 'Atkinson Hyperlegible',system-ui";c.textAlign="left";c.fillText("Fijos, los átomos de cobre. En celeste, los electrones",10,20,w-20);
+    c.fillStyle="#d5dfe6";c.fillText("← hacia el polo +",10,196);c.textAlign="right";c.fillText("viene del polo −",w-10,196);
+    if((n.k=(n.k||0)+1)%8===1){const t=I<.002?"0":(I/1.602e-19).toExponential(1).replace(".",",").replace(/e\+(\d+)/,(_,d)=>" × 10"+[...d].map(x=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[x]).join("")),h=stats(m2?[["Voltaje de la fuente",Vf(V)],["Corriente",I?fmt(I,"A"):"0 A"],["Electrones por segundo",t]]:[["Los electrones",I<.002?"se agitan, pero no van a ningún lado":"avanzan todos hacia el polo +"]]);if(h!==n.h)out.innerHTML=n.h=h}});return n},
+orden(){const h=el("<div></div>"),f=k=>h.replaceChildren(new Esquema(ESQ[k]()).node);f("orden_a");return box(rowOf(seg([["orden_a","Resistencia primero"],["orden_b","Lamparita primero"]],"orden_a",f,"Orden de las piezas")),h)},
 masa(){const h=el("<div></div>"),f=k=>{h.innerHTML="";h.append(new Esquema(ESQ[k]()).node)};f("masa1");return box(rowOf(seg([["masa1","GND abajo"],["masa2","GND en el medio"],["masa3","GND arriba"]],"masa1",f)),h)},
 bandas(){
   // d: cifras y multiplicador. Con cinco bandas hay una cifra más

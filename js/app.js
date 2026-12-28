@@ -61,7 +61,9 @@ const gk=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const GL=new Map(GLOSARIO.map(([t,d,a])=>[[t,...(a||[])],[t,d]]).flatMap(([ks,v])=>ks.map(k=>[gk(k),v])));
 /* primer tema que usa cada término */
 const GT=new Map;for(const t of TEMAS)for(const m of JSON.stringify(LEC[t.id]).matchAll(/\[\[([^"\[\]|]+)/g)){const g=GL.get(gk(m[1]));if(g&&!GT.has(gk(g[0])))GT.set(gk(g[0]),t.id)}
-function inline(s){return esc(s).replace(/\[\[(.+?)\]\]/g,(_,x)=>{const[a,b]=x.split("|"),g=GL.get(gk(a.replace(/&#39;/g,"'")));return g?`<button type="button" class="tm" data-g="${esc(gk(a))}">${b||a}</button>`:(b||a)}).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>").replace(/\*([^*\n]+)\*/g,"<em>$1</em>")}
+/* Un número y su unidad no se separan al final del renglón */
+const nb=s=>String(s??"").replace(/(\d) (?=(?:[kKmµnpMG]?(?:V|A|Ω|W|F|Hz|s|J|C)|dB|%)(?![\wáéíóúñ]))/g,"$1\u00a0");
+function inline(s){return esc(nb(s)).replace(/\[\[(.+?)\]\]/g,(_,x)=>{const[a,b]=x.split("|"),g=GL.get(gk(a.replace(/&#39;/g,"'")));return g?`<button type="button" class="tm" data-g="${esc(gk(a))}">${b||a}</button>`:(b||a)}).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>").replace(/\*([^*\n]+)\*/g,"<em>$1</em>")}
 function md(t){if(!t)return"";return t.trim().split(/\n\s*\n/).map(p=>{p=p.trim();if(p.startsWith("{{"))return`<div class="fo">${esc(p.slice(2,-2).trim())}</div>`;if(p.startsWith("|")){const F=p.split("\n").map(f=>f.trim().replace(/^\||\|$/g,"").split("|").map(c=>inline(c.trim())));return`<div class="tb"><table><thead><tr>${F[0].map(c=>`<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${F.slice(1).map(f=>`<tr>${f.map((c,i)=>i?`<td>${c}</td>`:`<th scope="row">${c}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`}if(p.startsWith("- "))return"<ul>"+p.split(/\n\s*- /).map(x=>`<li>${inline(x.replace(/^- /,"").replace(/\s+/g," "))}</li>`).join("")+"</ul>";if(/^1\. /.test(p))return"<ol>"+p.split(/\n\s*\d+\. /).map(x=>`<li>${inline(x.replace(/^1\. /,"").replace(/\s+/g," "))}</li>`).join("")+"</ol>";return`<p>${inline(p.replace(/\s+/g," "))}</p>`}).join("")}
 
 /* ---- preguntas ---- */
@@ -144,20 +146,25 @@ function vLesson(){
   if([27,28,29].includes(lesson)&&s.k==="synth")body.append(bancoRC(lesson===29));
   const nav=el(`<div class="nav"><button class="btn" type="button" data-n="-1" ${stepN===0&&lesson===1?"disabled":""}>${ICON.left} ${stepN===0?"Tema anterior":"Atrás"}</button>${stepN<ST.length-1?`<button class="btn pri" type="button" data-n="1">${esc(ST[stepN+1].t)} ${ICON.right}</button>`:`<button class="btn" type="button" data-n="1" ${lesson===59?"disabled":""}>Tema siguiente ${ICON.right}</button>`}</div>`);
   nav.onclick=e=>{const b=e.target.closest("[data-n]");if(b)move(+b.dataset.n)};
-  P.replaceChildren(head,body,nav);side()}
+  P.replaceChildren(...[head,stepN===0&&puente(lesson),body,nav].filter(Boolean));side()}
+/* Arranque del tema: de dónde venimos, qué vas a poder hacer y en qué se apoya */
+function puente(id){
+  const[need,hilo,meta]=PUENTES[id],lk=need.map(n=>`<a href="#leccion-${n}" class="${isDone(n)?"ok":""}">${isDone(n)?ICON.ok:`<b>${n}</b>`}${esc(TEMAS[n-1].title)}</a>`).join("");
+  return el(`<section class="puente" aria-label="Antes de empezar"><p>${esc(nb(hilo))}</p><dl><div><dt>Al terminar vas a poder</dt><dd>${esc(nb(meta))}</dd></div>${lk?`<div><dt>Se apoya en</dt><dd class="lk">${lk}</dd></div>`:""}</dl></section>`)}
 function setStep(n){history.replaceState(null,"","#leccion-"+lesson+"-"+(n+1));stepN=n;vLesson();scrollTo({top:0});$("#page").focus({preventScroll:true})}
 function move(d){const n=stepN+d,L=stepsOf(lesson).length;if(n<0){if(lesson>1)location.hash="leccion-"+(lesson-1)}else if(n>=L){if(lesson<59)location.hash="leccion-"+(lesson+1)}else setStep(n)}
 /* Resaltado mínimo: comentarios, textos, números y palabras clave de C++, Python y consola */
 const CLAVE=/^(?:const|int|float|bool|void|uint8_t|uint32_t|int8_t|if|else|for|while|return|struct|true|false|static|def|class|import|from|as|with|try|except|finally|raise|not|in|and|or|None|True|False|pass|self|sudo)$/;
 const pinta=c=>c.replace(/(\/\/.*|(?<![\w"'])#(?!include|define).*)|("(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?f?\b)|([A-Za-z_]\w*)|[\s\S]/g,(m,com,str,num,w)=>com?`<i>${esc(com)}</i>`:str?`<span class="cs">${esc(str)}</span>`:num?`<span class="cn">${num}</span>`:w&&CLAVE.test(w)?`<span class="ck">${w}</span>`:esc(m));
 function renderStep(s){
-  const h=`<h2>${esc(s.t)}</h2>`,tx=s.x?`<div class="tx">${md(s.x)}</div>`:"";const one=(...c)=>{const n=el(`<section class="step">${h}${tx}</section>`);n.append(...c.filter(Boolean));return n},two=c=>{const n=el(`<section class="step two">${h}${tx}<div></div></section>`);n.lastElementChild.append(c);return n};
+  const h=`<h2>${esc(nb(s.t))}</h2>`,tx=s.x?`<div class="tx">${md(s.x)}</div>`:"";const one=(...c)=>{const n=el(`<section class="step">${h}${tx}</section>`);n.append(...c.filter(Boolean));return n},two=c=>{const n=el(`<section class="step two">${h}${tx}<div></div></section>`);n.lastElementChild.append(c);return n};
   switch(s.k){
     case"text":return s.fig?(s.wide?one(el(`<div>${s.fig()}</div>`)):two(el(`<div>${s.fig()}</div>`))):one();
     case"esq":return two(new Esquema(ESQ[s.id]()).node);
     case"wid":return(s.wide?one:two)(WID[s.id](s.o));
     case"q":return one(question(s));
-    case"what":{const d=el(`<details class="fb"><summary><b>Ver qué pasa</b></summary><div class="tx" style="margin-top:10px">${md(s.r)}</div></details>`);return one(d)}
+    case"what":{const d=el(`<details class="fb"><summary><b>Ver qué pasa</b></summary><div class="tx" style="margin-top:10px">${md(s.r)}</div></details>`);if(!s.ver)return one(d);
+      const n=two(ESQ[s.ver]?new Esquema(ESQ[s.ver]()).node:WID[s.ver]());n.classList.add("prueba");n.lastElementChild.className="ver";n.append(d);return n}
     case"comp":return one(el(`<div class="kt">${s.c.map((c,i)=>`<details ${i?"":"open"}><summary>${esc(c[0])}</summary><dl><dt>Qué hace</dt><dd>${inline(c[1])}</dd><dt>Por qué va así</dt><dd>${inline(c[2])}</dd><dt>Si lo cambiás o lo sacás</dt><dd>${inline(c[3])}</dd></dl></details>`).join("")}</div>`));
     case"real":return one(el(`<div class="vs"><div><h3>En la simulación</h3>${md(s.a)}</div><div><h3>En la mesa de trabajo</h3>${md(s.b)}</div></div>`));
     case"code":return one(el(`<pre tabindex="0"><code>${pinta(s.c.trim())}</code></pre>`),s.y&&el(`<div class="tx">${md(s.y)}</div>`));

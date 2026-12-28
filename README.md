@@ -1,6 +1,6 @@
 # Sintetizador desde cero
 
-Curso interactivo de electrónica: 59 temas en 527 pasos, 59 casos de práctica, protoboard con simulación eléctrica, 39 montajes entre guías, retos y averías, esquemas animados, laboratorios de sonido y calculadoras de mesa.
+Curso interactivo de electrónica: 59 temas en 543 pasos, 59 casos de práctica, protoboard con simulación eléctrica, 39 montajes entre guías, retos y averías, esquemas animados, laboratorios de sonido y calculadoras de mesa.
 
 En línea: https://sintetizador-desde-cero.vercel.app. Cada push a `main` publica la versión nueva.
 
@@ -44,6 +44,7 @@ Sin progreso previo arranca igual que la anterior: temas 1 a 27 confirmados. Los
 | `js/calculadoras.js` | Calculadoras de mesa. La parte de cálculo no usa DOM |
 | `js/taller.js` | Ciclo del 74HC14, respuesta RC, contactos y casos |
 | `contenido/practica.js` | Un caso por tema, con pista y explicación |
+| `contenido/puentes.js` | Arranque de cada tema: en cuáles se apoya, de dónde venimos y qué vas a poder hacer |
 | `js/figuras.js` | Dibujos técnicos estáticos |
 | `js/base.js` | Animación, color por voltaje, pantallas, audio |
 | `js/app.js` | Rutas, lecciones por pasos, repaso, apuntes, guardado |
@@ -52,6 +53,8 @@ Sin progreso previo arranca igual que la anterior: temas 1 a 27 confirmados. Los
 ## Agregar contenido
 
 Cada lección es `LEC[n] = {steps: [...], ev: [...]}`. Los constructores están al final de `contenido/temas.js`: `T` texto, `E` esquema, `I` interactivo, `B` montaje, `K` pieza por pieza, `P` qué pasa si, `Q` pregunta, `R` modelo y realidad, `C` código, `Y` aplicación al sintetizador. El texto acepta `**negrita**`, `[[término del glosario]]`, `[[término|texto visible]]`, `{{fórmula}}`, listas con `- ` o `1. ` y tablas con filas `| a | b |`.
+
+**Regla del curso:** una palabra técnica no aparece antes del tema que la explica. Si hace falta nombrarla antes, el mismo párrafo dice qué es en pocas palabras y dónde se explica, con “(tema N)”. Al sumar un concepto nuevo, agregalo a la lista de `tests/orden.test.js`. `P` acepta un cuarto dato, el esquema o la actividad que se muestra junto a la pregunta: así nadie tiene que volver un paso atrás para contestar.
 
 ## Pruebas
 
@@ -62,6 +65,7 @@ node tests/motor.test.js      # motor contra soluciones analíticas
 node tests/montajes.test.js   # arma cada solución y comprueba cada paso
 node tests/esquemas.test.js   # nodos sueltos en los esquemas
 node tests/contenido.test.js  # enlaces, preguntas y referencias
+node tests/orden.test.js      # ningún concepto se usa antes de explicarse
 node tests/calculadoras.test.js  # lectura de valores, serie E12 y cuentas
 ```
 

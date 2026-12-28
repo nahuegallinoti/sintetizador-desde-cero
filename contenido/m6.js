@@ -44,7 +44,7 @@ sudo reboot
 
 aplay -l                              # debe aparecer snd_rpi_hifiberry_dac
 speaker-test -c 2 -t sine -f 440      # un La en cada canal; Ctrl+C para salir`,"El nombre `hifiberry-dac` despista: es el controlador genérico para DAC sin configuración, y sirve para casi cualquier PCM5102A. Si `aplay -l` lo muestra pero no se oye nada, revisá que SCK esté a GND y que BCK y LCK no estén cruzados."),
-Q("La Pi se reinicia cuando conectás la pantalla y el ESP32. ¿Primera sospecha?",["Alimentación insuficiente","Un error en el código Python","La tarjeta es muy grande"],0,"Los consumos se suman. Verificá la fuente, el cable y el límite de 1,2 A de los USB."),
+Q("La Pi se reinicia cuando conectás la pantalla y el ESP32. ¿Primera sospecha?",["Alimentación insuficiente","Un error en el código Python","La tarjeta es muy grande"],0,"Los consumos se suman. Verificá la fuente, el cable y el límite de 1,2 A de los USB.","Se reinicia sola"),
 P("Apagar bien","Tu instrumento va a tener un interruptor. ¿Podés cortar la energía sin más?","La tarjeta puede estar escribiendo y corromperse. Dos caminos: un botón que ejecute el apagado y espere, o el **sistema de archivos superpuesto** de solo lectura (en `raspi-config`), que permite cortar cuando quieras. Para un instrumento, lo segundo es mejor."),
 Y(1,`La Pi va a generar varias voces, filtros, envolventes y efectos, y va a mostrar la interfaz. El ESP32 le cuenta qué hacen tus manos.`)],
 ev:[O("¿Cómo leés un potenciómetro con la Raspberry Pi 4?",["A través del ESP32 o de un ADC externo","Directo en cualquier GPIO","Por el conector de audio"],0,"No tiene entradas analógicas."),O("¿Qué significa que Linux no sea de tiempo real estricto?",["No garantiza el instante en que corre tu proceso","Que es lento","Que el reloj atrasa"],0,"Por eso el audio trabaja con colas de bloques.")]};
@@ -128,7 +128,7 @@ while True:
 I("latencia","De la tecla al oído",`La **[[latencia]]** es el tiempo total entre tu dedo y el sonido. Se suma etapa por etapa.
 
 Por debajo de unos 10 ms se siente inmediato. Buscá una combinación que lo logre sin bloques diminutos.`),
-Q("Los mensajes llegan bien pero a veces en ráfagas. ¿Qué lo causa?",["El programa lee tarde y se acumulan en la cola","El cable USB es digital","La velocidad es demasiado alta"],0,"El sistema guarda lo que llega. Si el lector está ocupado, después procesa todo junto. Un hilo dedicado solo a leer lo resuelve."),
+Q("Los mensajes llegan bien pero a veces en ráfagas. ¿Qué lo causa?",["El programa lee tarde y se acumulan en la cola","El cable USB es digital","La velocidad es demasiado alta"],0,"El sistema guarda lo que llega. Si el lector está ocupado, después procesa todo junto. Un hilo dedicado solo a leer lo resuelve.","Mensajes en ráfagas"),
 P("Medir la latencia de verdad","¿Cómo medirías el tiempo desde que la tecla hace contacto hasta que sale sonido?","Con el osciloscopio: CH1 en el pin de la tecla, CH2 en la salida de audio. Un solo disparo en el flanco de la tecla y leés la distancia entre los dos. Medís la cadena completa, sin confiar en ningún reloj de software."),
 Y(0,`Con esto, apretar un botón físico ya produce una línea en la terminal de la Pi. En la próxima lección esa línea va a sonar.`)],
 ev:[O("¿Por qué enviar un latido periódico?",["Para detectar que se cortó la conexión","Para afinar el reloj","Para aumentar la velocidad"],0,"El silencio también es información."),O("¿Qué hace un receptor robusto con una línea que no entiende?",["La ignora y sigue","Se detiene","Reinicia el ESP32"],0,"Una línea corrupta no debe tirar el instrumento.")]};
@@ -154,7 +154,7 @@ T("De a bloques",`Pedirle a Linux que calcule una muestra cada 21 microsegundos 
 {{duración = muestras ÷ frecuencia de muestreo}}
 
 128 ÷ 48 000 = 2,67 ms. Ese es tu plazo: si el cálculo tarda más, el DAC se queda sin datos y se oye un corte. Se llama **[[xrun]]**.`),
-Q("Se oyen cortes al tocar muchas notas. ¿Qué probás primero?",["Agrandar el bloque o simplificar el cálculo","Subir la frecuencia de muestreo","Bajar el volumen"],0,"Más margen por bloque, a cambio de un poco más de latencia. Subir la tasa empeora el problema."),
+Q("Se oyen cortes al tocar muchas notas. ¿Qué probás primero?",["Agrandar el bloque o simplificar el cálculo","Subir la frecuencia de muestreo","Bajar el volumen"],0,"Más margen por bloque, a cambio de un poco más de latencia. Subir la tasa empeora el problema.","Cortes con muchas notas"),
 C("Que Linux no te interrumpa","Tres ajustes que cambian más que cualquier optimización del código.",`
 # 1. Permiso para pedir prioridad de tiempo real
 sudo usermod -aG audio $USER
@@ -225,7 +225,7 @@ con a = 1 − e^(−2π fc ÷ SR). Es la misma que usaste para suavizar la peril
 
 Le faltan pendiente y resonancia. El que se usa en un sintetizador es el **filtro de estado variable**: dos integradores realimentados, unas diez líneas de código. Lo vas a ver completo más adelante en esta lección, en C++, porque un bucle por muestra en Python es demasiado lento.`),
 I("ondas","Compará las formas","Estas ondas están construidas con armónicos limitados, sin aliasing. Es lo que tu motor debería lograr.",{s:"sierra",f:220}),
-Q("Tu sierra ingenua suena sucia en las notas agudas. ¿Qué es?",["Aliasing: los armónicos por encima de 24 kHz se reflejan","Falta de bits","El DAC está roto"],0,"Se corrige redondeando el salto con **[[PolyBLEP]]**, unas pocas líneas, o con tablas de onda por octava."),
+Q("Tu sierra ingenua suena sucia en las notas agudas. ¿Qué es?",["Aliasing: los armónicos por encima de 24 kHz se reflejan","Falta de bits","El DAC está roto"],0,"Se corrige redondeando el salto con **[[PolyBLEP]]**, unas pocas líneas, o con tablas de onda por octava.","Suciedad en los agudos"),
 I("polyblep","Mirá la suciedad",`Una sierra digital salta de +1 a −1 de una muestra a la siguiente. Ese salto contiene armónicos infinitos, y los que pasan de 24 kHz se reflejan.
 
 En notas graves casi no se nota. Subí por encima de 1 kHz y compará **Ingenua** con **PolyBLEP**: las líneas rojas bajan unos 15 dB. No desaparecen, pero dejan de molestar.
@@ -348,7 +348,7 @@ La arquitectura que funciona:
 - **Motor de audio**: cuenta muestras, dispara notas, genera sonido. Nunca espera a nadie, no reserva memoria, no escribe en pantalla.
 - **Interfaz**: dibuja y recibe toques. Puede atrasarse.
 - **Entre los dos**: una cola de mensajes sin bloqueos.`,()=>FIG.bloques([["Panel e interfaz","pueden demorar"],["Cola de eventos","sin bloqueos"],["Motor de audio","cumple siempre el plazo"],["DAC","marca el reloj"]],2)),
-Q("¿Por qué no usar un temporizador del sistema para cada paso?",["No garantiza el instante y los errores se notan como ritmo irregular","Consume demasiada memoria","No admite 120 BPM"],0,"`setTimeout` y `sleep` prometen “al menos” ese tiempo. Contar muestras permite ubicar cada evento con una resolución de una muestra sin acumular redondeos."),
+Q("¿Por qué no usar un temporizador del sistema para cada paso?",["No garantiza el instante y los errores se notan como ritmo irregular","Consume demasiada memoria","No admite 120 BPM"],0,"`setTimeout` y `sleep` prometen “al menos” ese tiempo. Contar muestras permite ubicar cada evento con una resolución de una muestra sin acumular redondeos.","¿Y un temporizador común?"),
 C("Contar muestras","El mismo patrón de 16 semicorcheas, a 48 kHz. A 120 BPM esperá un paso cada 6000 muestras.",`
 from math import ceil
 

@@ -52,7 +52,7 @@ class Sim{
     for(const p of this.parts){const k=p.k;switch(p.type){
       case"R":this.g(k[0],k[1],1/Math.max(p.r,1e-3));break;
       case"W":this.g(k[0],k[1],1/(p.r||0.05));break;
-      case"SW":this.g(k[0],k[1],p.on?20:1e-10);break;
+      case"SW":this.g(k[0],k[1],p.on?p.gon||20:1e-10);break;
       case"POT":{const a=Math.min(1,Math.max(0,p.pos));
         p.g1=1/Math.max(p.r*a,1);p.g2=1/Math.max(p.r*(1-a),1);
         this.g(k[0],k[1],p.g1);this.g(k[1],k[2],p.g2);break}
@@ -139,7 +139,7 @@ class Sim{
     return ok}
   settle(dt){
     for(const p of this.parts){const k=p.k,d=this.V(k[0])-this.V(k[1]);switch(p.type){
-      case"R":p.i=d/Math.max(p.r,1e-3);break;case"W":p.i=d/(p.r||0.05);break;case"SW":p.i=p.on?d*20:0;break;
+      case"R":p.i=d/Math.max(p.r,1e-3);break;case"W":p.i=d/(p.r||0.05);break;case"SW":p.i=p.on?d*(p.gon||20):0;break;
       case"POT":p.i=d*p.g1;p.i2=(this.V(k[1])-this.V(k[2]))*p.g2;break;
       case"C":p.i=p.c/dt*(d-p.vc);p.vc=d;break;
       case"V":p.i=p.off?0:((p.now??p.v)-d)/(p.rs||0.1);break;            // positiva = entrega corriente
