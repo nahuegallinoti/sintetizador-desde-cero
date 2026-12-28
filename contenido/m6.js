@@ -39,7 +39,7 @@ T("Un primer mensaje",`Conectá el ESP32-S3 a la Raspberry Pi por USB. Linux cre
 - \`/dev/ttyACM0\` si usás el **USB nativo** del S3.
 - \`/dev/ttyUSB0\` si usás el puerto que pasa por un chip puente.
 
-Muchas placas tienen los dos conectores. Da igual cuál, mientras sepas cuál es.
+Muchas placas tienen los dos conectores. Comprobá cuál usa tu firmware y si el USB nativo tiene CDC habilitado. El número puede cambiar al reconectar. Buscá el puerto real con \`python -m serial.tools.list_ports\` y usalo en el receptor.
 
 Regla de oro: **un mensaje simple y repetible antes que nada más**.`),
 C("El emisor, en el ESP32-S3","Un botón y un latido.",`
@@ -65,28 +65,50 @@ void loop() {
 C("El receptor, en la Raspberry Pi","Aguanta líneas rotas, desconexiones y silencios. Eso es la mitad del trabajo.",`
 import serial, time
 
+activas = set()
+
+def apagar():
+    for nota in activas:
+        print("calla", nota)
+    activas.clear()
+
 def procesar(linea):
     p = linea.split()
-    if not p: return
-    if p[0] == "ON" and len(p) == 3:  print("suena", int(p[1]), int(p[2]))
-    elif p[0] == "OFF" and len(p) == 2: print("calla", int(p[1]))
-    # HB y lo desconocido se ignoran
+    if not p: return False
+    if p[0] == "HB" and len(p) == 2:
+        return p[1].isdigit()
+    if p[0] not in ("ON", "OFF"): return False
+    if len(p) != (3 if p[0] == "ON" else 2): return False
+    nota = int(p[1])
+    vel = int(p[2]) if p[0] == "ON" else 0
+    if not (0 <= nota <= 127 and 0 <= vel <= 127): return False
+    if vel:
+        activas.add(nota)
+        print("suena", nota, vel)
+    else:
+        activas.discard(nota)
+        print("calla", nota)
+    return True
 
 while True:
     try:
         with serial.Serial("/dev/ttyACM0", 115200, timeout=0.5) as s:
             visto = time.monotonic()
             while True:
-                b = s.readline()
-                if b:
-                    visto = time.monotonic()
-                    try: procesar(b.decode("ascii").strip())
-                    except ValueError: pass      # línea corrupta
-                elif time.monotonic() - visto > 3:
-                    print("sin latido: apago todas las notas")
+                b = s.read_until(size=64)
+                try:
+                    if b.endswith(b"\\n") and procesar(b.decode("ascii")):
+                        visto = time.monotonic()
+                except ValueError:
+                    pass
+                if time.monotonic() - visto > 3:
+                    apagar()
                     visto = time.monotonic()
     except serial.SerialException:
-        time.sleep(1)                            # reintenta al reconectar`,"`UnicodeDecodeError` es un tipo de `ValueError`: el mismo `except` cubre bytes inválidos y números mal formados. Si te rechaza el permiso, agregá tu usuario al grupo `dialout`."),
+        apagar()
+        time.sleep(1)
+    finally:
+        apagar()`,"`UnicodeDecodeError` es un tipo de `ValueError`: el mismo `except` cubre bytes inválidos y números mal formados. Este monitor imprime los eventos. Probá ON, OFF y la desconexión durante una nota antes de conectar el motor del tema 48. En Raspberry Pi OS, verificá el grupo `dialout` si el puerto rechaza el acceso."),
 I("latencia","De la tecla al oído",`La **[[latencia]]** es el tiempo total entre tu dedo y el sonido. Se suma etapa por etapa.
 
 Por debajo de unos 10 ms se siente inmediato. Buscá una combinación que lo logre sin bloques diminutos.`),
@@ -154,7 +176,7 @@ class Voz:
 voz = Voz()
 
 def callback(salida, n, tiempo, estado):
-    if estado: print(estado)                      # avisa de los xruns
+    if estado: voz.ultimo_estado = estado         # consultar fuera del callback
     salida[:, 0] = 0.15 * voz.bloque(n)
 
 def on(nota, vel): voz.f = 440 * 2 ** ((nota - 69) / 12); voz.on = True
@@ -162,7 +184,10 @@ def off(nota): voz.on = False
 
 with sd.OutputStream(samplerate=SR, blocksize=128, channels=1,
                      latency="low", callback=callback):
-    input("Intro para salir")`,"La línea de `env` es literalmente la ecuación del condensador de la lección 18. Conectá `on` y `off` al receptor de la lección 46 y tenés un instrumento."),
+    on(57, 90)
+    sd.sleep(500)
+    off(57)
+    sd.sleep(1200)`,"La línea de `env` es literalmente la ecuación del condensador de la lección 18. Al ejecutarlo se escucha una nota breve de 220 Hz. Para controlarla con la tecla, reemplazá las cuatro líneas de prueba dentro de `with` por el bucle del receptor del tema 46, con sus funciones definidas antes. Cambiá los `print` de suena y calla por `on(nota, vel)` y `off(nota)`, incluido el de `apagar`. Esta voz es monofónica y usa una amplitud fija. Para producción, evitá asignar arreglos en el callback."),
 T("El filtro, en digital",`Un RC paso bajo es una línea por muestra:
 
 {{y += a × (x − y)}}
@@ -230,18 +255,20 @@ A 120 BPM, 250 ms por paso.`),
 I("secuenciador","Armá un patrón",`Marcá pasos, cambiá el tempo y el filtro mientras suena.
 
 Después elegí el **reloj de la interfaz, bloqueada**: mismo patrón, pero cada nota la dispara un código que a veces llega tarde. El oído detecta desvíos de unos 10 ms.`,null,true),
-T("Quién manda en el tiempo",`La única fuente de tiempo confiable es el **flujo de audio**. El DAC consume 48 000 muestras por segundo, exactas.
+T("Quién manda en el tiempo",`La única fuente de tiempo confiable es el **flujo de audio**. A 48 kHz el DAC consume unas 48 000 muestras por segundo según su reloj físico.
 
 La arquitectura que funciona:
 
 - **Motor de audio**: cuenta muestras, dispara notas, genera sonido. Nunca espera a nadie, no reserva memoria, no escribe en pantalla.
 - **Interfaz**: dibuja y recibe toques. Puede atrasarse.
 - **Entre los dos**: una cola de mensajes sin bloqueos.`,()=>FIG.bloques([["Panel e interfaz","pueden demorar"],["Cola de eventos","sin bloqueos"],["Motor de audio","cumple siempre el plazo"],["DAC","marca el reloj"]],2)),
-Q("¿Por qué no usar un temporizador del sistema para cada paso?",["No garantiza el instante y los errores se notan como ritmo irregular","Consume demasiada memoria","No admite 120 BPM"],0,"`setTimeout` y `sleep` prometen “al menos” ese tiempo. Contando muestras, el error es cero."),
-C("Contar muestras","El paso se decide dentro del callback de audio, no afuera.",`
+Q("¿Por qué no usar un temporizador del sistema para cada paso?",["No garantiza el instante y los errores se notan como ritmo irregular","Consume demasiada memoria","No admite 120 BPM"],0,"`setTimeout` y `sleep` prometen “al menos” ese tiempo. Contar muestras permite ubicar cada evento con una resolución de una muestra sin acumular redondeos."),
+C("Contar muestras","La demo usa ocho corcheas. Este ejemplo cuenta dieciséis semicorcheas a 48 kHz. A 120 BPM esperá un paso cada 6000 muestras.",`
+from math import ceil
+
 class Reloj:
     def __init__(self, bpm):
-        self.hasta = 0            # muestras que faltan para el próximo paso
+        if bpm <= 0: raise ValueError("El tempo debe ser positivo")\n        self.hasta = 0            # muestras que faltan para el próximo paso
         self.paso, self.bpm = 0, bpm
 
     def avanzar(self, n, disparar):
@@ -251,7 +278,7 @@ class Reloj:
                 disparar(self.paso, i)             # i: posición exacta en el bloque
                 self.paso = (self.paso + 1) % 16
                 self.hasta += 48000 * 60 / self.bpm / 4   # semicorcheas
-            avance = min(n - i, int(np.ceil(self.hasta)))
+            avance = min(n - i, ceil(self.hasta))
             i += avance
             self.hasta -= avance`,"`hasta` conserva los decimales. Si redondearas en cada paso, el tempo se iría corriendo a lo largo del tema."),
 {k:"q",t:"Hacé la cuenta",...N("A 125 BPM, ¿cuántos milisegundos dura una semicorchea (cuatro por pulso)?",120,"ms","60 000 ÷ 125 ÷ 4 = 120 ms.",.01)},

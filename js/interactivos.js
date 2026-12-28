@@ -18,20 +18,16 @@ electrones(){
   Loop.add(n,(dt,t)=>{const w=cv.clientWidth,h=210,d=Math.min(2,devicePixelRatio);cv.width=w*d;cv.height=h*d;const c=cv.getContext("2d");c.scale(d,d);c.fillStyle="#10161c";c.fillRect(0,0,w,h);const I=open?0:V/R,y0=35,H=125;
     c.fillStyle="#3b2a1a";c.fillRect(0,y0,w,H);c.fillStyle="#8a5a2b";for(let i=0;i<w/38;i++)for(let j=0;j<3;j++){c.beginPath();c.arc(20+i*38+(j%2)*19,y0+22+j*40,8,0,7);c.fill()}
     c.fillStyle="#ffd9a0";c.font="11px system-ui";c.textAlign="center";for(let i=0;i<w/38;i++)for(let j=0;j<3;j++)c.fillText("+",20+i*38+(j%2)*19,y0+26+j*40);
-    const sp=I*8;for(const e of E){e.a+=(Math.random()-.5)*2;e.x-=(sp+Math.cos(e.a)*.05)*dt;e.y+=Math.sin(e.a)*.12*dt*3;e.x=(e.x+1)%1;if(e.y<.05||e.y>.95)e.a=-e.a;e.y=clamp(e.y,.04,.96);c.fillStyle="#6fd0ff";c.beginPath();c.arc(e.x*w,y0+e.y*H,4.5,0,7);c.fill()}
+    const sp=I*8,quiet=calm();for(const e of E){e.a+=(Math.random()-.5)*2;if(!quiet){e.x-=(sp+Math.cos(e.a)*.05)*dt;e.y+=Math.sin(e.a)*.12*dt*3;}e.x=(e.x+1)%1;if(e.y<.05||e.y>.95)e.a=-e.a;e.y=clamp(e.y,.04,.96);c.fillStyle="#6fd0ff";c.beginPath();c.arc(e.x*w,y0+e.y*H,4.5,0,7);c.fill()}
     if(open){c.fillStyle="#10161c";c.fillRect(w*.62,y0-2,26,H+4)}
-    c.fillStyle="#9fb0bd";c.font="13px 'Atkinson Hyperlegible',system-ui";c.textAlign="left";c.fillText("Átomos de cobre fijos, electrones libres en celeste",10,20);if(I>1e-6){c.fillStyle="#6fd0ff";c.fillText("electrones ←",10,h-14);c.fillStyle="#f3c04b";c.textAlign="right";c.fillText("corriente convencional →",w-10,h-14)}
+    c.fillStyle="#9fb0bd";c.font="13px 'Atkinson Hyperlegible',system-ui";c.textAlign="left";c.fillText("Átomos de cobre fijos, electrones libres en celeste",10,20,w-20);if(I>1e-6){c.fillStyle="#6fd0ff";c.fillText("electrones ←",10,h-14);c.fillStyle="#f3c04b";c.textAlign="right";c.fillText("corriente convencional →",w-10,h-14,w*.56)}
     if(((n.k=(n.k||0)+1)%8)===1)o.innerHTML=stats([["Corriente",I?fmt(I,"A"):"0 A"],["Electrones por segundo",I?(I/1.602e-19).toExponential(1).replace(".",",").replace(/e\+(\d+)/,(_,d)=>" × 10"+[...d].map(x=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[x]).join("")):"0"]])});return n},
 masa(){const h=el("<div></div>"),f=k=>{h.innerHTML="";h.append(new Esquema(ESQ[k]()).node)};f("masa1");return box(rowOf(seg([["masa1","GND abajo"],["masa2","GND en el medio"],["masa3","GND arriba"]],"masa1",f)),h)},
 bandas(){
   let d=[3,3,1],tol=10;const pic=el('<div class="bandpic"></div>'),o=outOf(),mk=(i,l,opts)=>{const s=el(`<label class="fld">${l}<select id="b${i}${++sid}">${opts.map(k=>`<option value="${k}" ${k===d[i]?"selected":""}>${BNAME[k]} (${i<2?k:"× "+fmt(10**k,"")})</option>`).join("")}</select></label>`);$("select",s).onchange=e=>{d[i]=+e.target.value;up()};return s};
   const up=()=>{const v=(d[0]*10+d[1])*10**d[2];pic.innerHTML=`<svg viewBox="0 0 320 70" style="max-width:420px"><path d="M0 35H320" stroke="#9aa2ad" stroke-width="5"/><rect x="60" y="10" width="200" height="50" rx="18" fill="#dcc08d" stroke="#9c7f4c"/>${d.map((x,i)=>`<rect x="${92+i*34}" y="10" width="16" height="50" fill="${BANDS[x]}"/>`).join("")}<rect x="218" y="10" width="12" height="50" fill="#c9a227"/></svg>`;o.innerHTML=stats([["Valor",fmt(v,"Ω")],["Con tolerancia del 5 % (dorado)",fmt(v*.95,"Ω")+" a "+fmt(v*1.05,"Ω")]])};
   const n=box(pic,rowOf(mk(0,"1.ª banda",[1,2,3,4,5,6,7,8,9]),mk(1,"2.ª banda",[0,1,2,3,4,5,6,7,8,9]),mk(2,"Multiplicador",[0,1,2,3,4,5])),o);up();return n},
-nodos(){ // juego: ¿mismo nodo?
-  let ok=0,tot=0,a,b;const q=el('<p class="big"></p>'),r=el('<p class="fb" aria-live="polite"></p>');const rnd=()=>{const c=1+Math.floor(Math.random()*28),R="ABCDEFGHIJ",x=Math.random();if(x<.35){const h=Math.random()<.5?0:5,i=[0,1,2,3,4].sort(()=>Math.random()-.5);a=R[h+i[0]]+c;b=R[h+i[1]]+c}else if(x<.6){a=R[Math.floor(Math.random()*5)]+c;b=R[5+Math.floor(Math.random()*5)]+c}else if(x<.8){const i=R[Math.floor(Math.random()*10)];a=i+c;b=i+(c+1)}else{const s=["T+","T-","B+","B-"],i=Math.floor(Math.random()*4),j=Math.random()<.5?i:(i+1+Math.floor(Math.random()*3))%4;a=s[i]+c;b=s[j]+(c+2)}q.innerHTML=`¿<b>${nm(a)}</b> y <b>${nm(b)}</b> están unidos por dentro?`};
-  const nm=h=>/^[TB]/.test(h)?`carril ${h[1]==="+"?"+":"−"} ${h[0]==="T"?"de arriba":"de abajo"}, agujero ${h.slice(2)}`:h;
-  const ans=v=>{const t=strip(a)===strip(b);tot++;if(t===v)ok++;r.className="fb "+(t===v?"good":"bad");r.textContent=(t===v?"Correcto. ":"No. ")+(t?"Comparten la misma tira metálica.":/^[TB]/.test(a)?"Cada carril es independiente hasta que lo puenteás.":Proto.col(a)!==Proto.col(b)?"Columnas distintas, tiras distintas.":"La ranura central separa A–E de F–J.")+` Llevás ${ok} de ${tot}.`;rnd()};
-  const y=el('<button class="btn" type="button">Sí, mismo nodo</button>'),n=el('<button class="btn" type="button">No</button>');y.onclick=()=>ans(true);n.onclick=()=>ans(false);rnd();return box(q,rowOf(y,n),r)},
+nodos(){return juegoNodos()},
 condensador(){
   const cv=canvas(230,"Placas de un condensador cargándose"),o=outOf();let v=0,on=false,R=1e4,C=1e-4,h=[];
   const b=el('<button class="btn" type="button">Conectar a 3,3 V</button>');b.onclick=()=>{on=!on;b.textContent=on?"Conectar a 0 V (descargar)":"Conectar a 3,3 V"};
@@ -136,8 +132,8 @@ teclado(p={}){
 secuenciador(){
   const N=[72,69,67,64,60],G=N.map((_,r)=>Array.from({length:8},(_,c)=>[4,2,1,2,3,2,0,2][c]===r));let bpm=120,jit=false,cut=1500,step=0,live=null;const g=el('<div class="seq"></div>');
   N.forEach((m,r)=>{g.append(el(`<span>${noteName(midiF(m))}</span>`));for(let c=0;c<8;c++){const b=el(`<button type="button" aria-pressed="${G[r][c]}" aria-label="${noteName(midiF(m))}, paso ${c+1}" data-c="${c}"></button>`);b.onclick=()=>{G[r][c]=!G[r][c];b.setAttribute("aria-pressed",G[r][c])};g.append(b)}});
-  const b=listenBtn("Reproducir",(ctx,out)=>{const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=cut;f.Q.value=5;f.connect(out);let next=ctx.currentTime+.08;step=0;const tm=setInterval(()=>{if(jit){const t=performance.now()+Math.random()*130;while(performance.now()<t);}const ahead=jit?.0:.12;while(next<ctx.currentTime+ahead+.001){const at=Math.max(next,ctx.currentTime);N.forEach((m,r)=>{if(!G[r][step])return;const o=ctx.createOscillator(),v=ctx.createGain();o.type="sawtooth";o.frequency.value=midiF(m);v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(.35,at+.005);v.gain.setTargetAtTime(0,at+.06,.07);o.connect(v);v.connect(f);o.start(at);o.stop(at+.6)});const s=step;setTimeout(()=>$$("button",g).forEach(x=>x.classList.toggle("now",+x.dataset.c===s)),Math.max(0,(at-ctx.currentTime)*1000));step=(step+1)%8;next=jit?ctx.currentTime+30/bpm:next+30/bpm}},25);live=f;return{stop:()=>{clearInterval(tm);live=null;$$("button",g).forEach(x=>x.classList.remove("now"))}}});
-  return box(g,ctlOf(slider({l:"Tempo",min:60,max:200,step:1,v:bpm,f:v=>Math.round(v)+" bpm"},v=>bpm=v),slider({l:"Cutoff",min:200,max:6000,log:1,v:cut,u:"Hz"},v=>{cut=v;if(live)live.frequency.setTargetAtTime(v,Snd.ctx.currentTime,.02)})),rowOf(b,seg([["0","Reloj de audio"],["1","Reloj de la interfaz, bloqueada"]],"0",v=>jit=v==="1")),el('<p class="note">La segunda opción simula una interfaz lenta que dispara las notas ella misma. El patrón es el mismo, el ritmo no.</p>'))},
+  const b=listenBtn("Reproducir",(ctx,out)=>{const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=cut;f.Q.value=5;f.connect(out);let next=ctx.currentTime+.08;step=0;const tm=setInterval(()=>{const ahead=jit?.0:.12;while(next<ctx.currentTime+ahead+.001){const at=Math.max(next,ctx.currentTime)+(jit?Math.random()*.13:0);N.forEach((m,r)=>{if(!G[r][step])return;const o=ctx.createOscillator(),v=ctx.createGain();o.type="sawtooth";o.frequency.value=midiF(m);v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(.35,at+.005);v.gain.setTargetAtTime(0,at+.06,.07);o.connect(v);v.connect(f);o.start(at);o.stop(at+.6)});const s=step;setTimeout(()=>live===f&&$$("button",g).forEach(x=>x.classList.toggle("now",+x.dataset.c===s)),Math.max(0,(at-ctx.currentTime)*1000));step=(step+1)%8;next=jit?ctx.currentTime+30/bpm:next+30/bpm}},25);live=f;return{stop:()=>{clearInterval(tm);if(live!==f)return;live=null;$$("button",g).forEach(x=>x.classList.remove("now"))}}});
+  return box(g,ctlOf(slider({l:"Tempo",min:60,max:200,step:1,v:bpm,f:v=>Math.round(v)+" bpm"},v=>bpm=v),slider({l:"Cutoff",min:200,max:6000,log:1,v:cut,u:"Hz"},v=>{cut=v;if(live)live.frequency.setTargetAtTime(v,Snd.ctx.currentTime,.02)})),rowOf(b,seg([["0","Reloj de audio"],["1","Reloj de la interfaz, bloqueada"]],"0",v=>jit=v==="1")),el('<p class="note">La segunda opción simula una interfaz lenta que dispara las notas ella misma. Se agrega un retraso aleatorio de hasta 130 ms sin bloquear los controles.</p>'))},
 pines(){
   const T={ok:"Libre y recomendable",adc:"ADC1: ideal para perillas",adc2:"ADC2: en conflicto con el Wi-Fi",strap:"Define el arranque: evitar",mem:"Ocupado por flash o PSRAM",usb:"USB nativo: reservar",uart:"UART0, consola: evitar",led:"LED RGB en muchas placas"};
   const P=[];for(let i=0;i<=48;i++){if(i>21&&i<26)continue;let k="ok",d="";if([0,3,45,46].includes(i)){k="strap";d=i===0?"En bajo durante el arranque entra en modo de carga. Es el botón BOOT.":i===3?"Elige la fuente de JTAG. También es ADC1.":i===45?"Fija el voltaje de la flash al arrancar. Un nivel equivocado puede impedir que la placa inicie.":"Junto con GPIO0 decide el modo de arranque."}else if(i<=10){k="adc";d=`ADC1, canal ${i-1}. Funciona con el Wi-Fi activo.`}else if([19,20].includes(i)){k="usb";d=i===19?"D− del USB.":"D+ del USB."}else if(i<=20){k="adc2";d="Como entrada o salida digital funciona bien. Como ADC, el Wi-Fi le compite el conversor."}else if(i>=26&&i<=32){k="mem";d="Conectado a la flash dentro del módulo."}else if(i>=33&&i<=37){k="mem";d=i<35?"No sale al exterior en el módulo WROOM-1.":"En las variantes R8 lo usa la PSRAM octal. Aunque la placa tenga el agujero, no lo conectes."}else if(i===43||i===44){k="uart";d=i===43?"TX de la consola.":"RX de la consola."}else if(i===48||i===38){k="led";d="El LED RGB está en GPIO48 en la DevKitC-1 v1.0 y en GPIO38 en la v1.1."}else if(i>=39&&i<=42){d="También JTAG externo; libre si no lo usás."}P.push([i,k,d])}
@@ -165,11 +161,76 @@ redes(){
   const NET=[["VCC","T+1","U1 pata 14, C2"],["GND","T-1","U1 patas 7, 3, 5, 9, 11 y 13, C1, C2"],["TEMPO","J5","U1 pata 1, R1, C1"],["SALIDA","J6","U1 pata 2, R1, hacia el filtro"]];const osc=[...LABS.visor.start];const b=new Board({saved:{parts:osc},lab:{title:"",parts:[],steps:[]}});b.view.volt=false;b.view.flow=false;b.svg.onpointerdown=b.svg.onpointermove=b.svg.onpointerleave=b.svg.onkeydown=null;
   const w=$(".bwrap",b.node);const t=el(`<div class="nets">${NET.map((x,i)=>`<button type="button" class="btn" data-i="${i}" aria-pressed="false"><b>${x[0]}</b> ${x[2]}</button>`).join("")}</div>`);t.onclick=e=>{const q=e.target.closest("button");if(!q)return;$$("button",t).forEach(z=>z.setAttribute("aria-pressed",z===q));b.hov=NET[q.dataset.i][1];b.paintNet()};
   const keep=el("<div></div>");keep.append(w);b.node.style.display="none";const n=box(t,keep,b.node);return n},
-cadena(){ // cabecera: la cadena del sintetizador sonando
-  let f=110,fc=900,live=null;const st=[["Oscilador","la nota"],["Filtro","el brillo"],["VCA","la forma"],["Salida","al parlante"]],g=el(`<div class="chain">${st.map(([a,b],i)=>`<figure><canvas class="screen" style="height:120px" role="img" aria-label="Señal en ${a}"></canvas><figcaption><b>${a}</b> ${b}</figcaption></figure>`).join("")}</div>`),cs=$$("canvas",g);
-  const build=(ctx,out)=>{const o=ctx.createOscillator(),fl=ctx.createBiquadFilter(),v=ctx.createGain(),A=[0,1,2].map(()=>{const a=ctx.createAnalyser();a.fftSize=4096;return a});o.setPeriodicWave(pwave(ctx,Array.from({length:60},(_,i)=>[SHAPES.cuadrada.h(i+1)])));o.frequency.value=f;fl.type="lowpass";fl.frequency.value=fc;fl.Q.value=1;v.gain.value=0;o.connect(fl);fl.connect(v);v.connect(out);o.connect(A[0]);fl.connect(A[1]);v.connect(A[2]);o.start();const pat=[1,1,1.5,1,2,1,1.5,1.2];let k=0,next=ctx.currentTime+.05;const tm=setInterval(()=>{while(next<ctx.currentTime+.15){o.frequency.setValueAtTime(f*pat[k%8],next);v.gain.setValueAtTime(0.0001,next);v.gain.linearRampToValueAtTime(.8,next+.01);v.gain.setTargetAtTime(.0001,next+.05,.1);k++;next+=.26}},40);live={o,fl,A};return{stop:()=>{o.stop();clearInterval(tm);live=null}}};
-  const b=listenBtn("Escuchar la cadena",build);b.classList.add("pri");const bufs=[0,1,2].map(()=>new Float32Array(4096));let ph=0;
-  const n=box(g,ctlOf(slider({l:"Pitch",min:55,max:440,log:1,v:f,u:"Hz"},v=>f=v),slider({l:"Cutoff",min:120,max:6000,log:1,v:fc,u:"Hz"},v=>{fc=v;if(live)live.fl.frequency.setTargetAtTime(v,Snd.ctx.currentTime,.02)})),rowOf(b));
-  Loop.add(n,dt=>{ph+=calm()?0:dt;const sr=live?Snd.ctx.sampleRate:1;cs.forEach((cv,i)=>{const col=CH[i===3?2:i];if(live){const B=bufs[Math.min(i,2)];live.A[Math.min(i,2)].getFloatTimeDomainData(B);let s=0;const w=Math.floor(sr*3/f);if(i<2)for(let k=1;k<4096-w;k++)if(B[k-1]<0&&B[k]>=0){s=k;break}const L=i<2?Math.min(w,4095-s):4095;screen(cv,{t0:0,t1:1,lo:-1.7,hi:1.7,noAxis:1,ticks:[0],traces:[{fn:x=>B[s+Math.floor(x*L)]||0,color:col}]})}
-      else{const al=1-Math.exp(-TAU*fc/(f*200));const Y=[];let y=0;for(let k=0;k<800;k++){const u=(k/200)%1<.5?1:-1;y+=al*(u-y);if(k>=200)Y.push(i===0?u:i===1?y:y*Math.exp(-((k-200)/600)*3)*(Math.min(1,(k-200)/20)))}screen(cv,{t0:0,t1:1,lo:-1.7,hi:1.7,noAxis:1,ticks:[0],traces:[{fn:x=>Y[Math.min(599,Math.floor(x*599))],color:col}]})}})});return n},
+cadena(){
+  let f=110,fc=900,decay=.1,level=.7,shape="cuadrada",live;
+  const stages=[["Oscilador","Nota",21],["Filtro","Brillo",27],["VCA","Envolvente",33],["Salida","Nivel",36]];
+  const graph=el(`<div class="chain">${stages.map(([title,desc,id],i)=>`<figure>
+    <figcaption><a href="#leccion-${id}"><span style="color:${CH[i]}">0${i+1}</span> ${title}</a><small>${desc}</small></figcaption>
+    <canvas class="screen" style="height:112px" role="img" aria-label="Señal en ${title}"></canvas></figure>`).join("")}</div>`);
+  const screens=$$("canvas",graph);
+  const wave=ctx=>pwave(ctx,Array.from({length:maxH(f)},(_,i)=>[SHAPES[shape].h(i+1)]));
+  const listen=listenBtn("Escuchar",(ctx,out)=>{
+    const source=ctx.createOscillator(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),gain=ctx.createGain();
+    source.setPeriodicWave(wave(ctx));source.frequency.value=f;
+    filter.type="lowpass";filter.frequency.value=fc;filter.Q.value=-3;
+    gain.gain.value=level;amp.gain.value=0;
+    source.connect(filter);filter.connect(amp);amp.connect(gain);gain.connect(out);
+    const taps=[source,filter,amp,gain].map(node=>{
+      const tap=ctx.createAnalyser();tap.fftSize=8192;node.connect(tap);
+      return {tap,data:new Float32Array(tap.fftSize)};
+    });
+    source.start();
+    let next=ctx.currentTime+.03;
+    const pulse=()=>{
+      while(next<ctx.currentTime+.15){
+        amp.gain.setTargetAtTime(1,next,.003);
+        amp.gain.setTargetAtTime(0,next+.03,decay);
+        next+=.48;
+      }
+    };
+    pulse();
+    const timer=setInterval(pulse,50);
+    const run=live={source,filter,gain,taps};
+    return {stop(){clearInterval(timer);source.stop();if(live===run){live=null;preview()}}};
+  });
+  const changeWave=()=>{if(live){live.source.setPeriodicWave(wave(Snd.ctx));live.source.frequency.setTargetAtTime(f,Snd.ctx.currentTime,.01)}preview()};
+  const controls=ctlOf(
+    slider({l:"Nota",min:55,max:440,v:f,log:1,u:"Hz"},v=>{f=v;changeWave()}),
+    slider({l:"Corte",min:120,max:6000,v:fc,log:1,u:"Hz"},v=>{fc=v;if(live)live.filter.frequency.setTargetAtTime(fc,Snd.ctx.currentTime,.02);preview()}),
+    slider({l:"Decaimiento",min:.02,max:.32,v:decay,step:.01,u:"s"},v=>{decay=v;preview()}),
+    slider({l:"Nivel",min:0,max:1,v:level,step:.01,f:v=>Math.round(v*100)+" %"},v=>{level=v;if(live)live.gain.gain.setTargetAtTime(v,Snd.ctx.currentTime,.01);preview()}));
+  const forms=seg(Object.entries(SHAPES).map(([k,s])=>[k,s.n]),shape,k=>{shape=k;changeWave()},"Forma de onda");
+  const n=box(graph,controls,rowOf(forms,listen));
+  function trace(i,fn){
+    screen(screens[i],{t0:0,t1:1,lo:-1.45,hi:1.45,noAxis:1,ticks:[0],traces:[{fn,color:CH[i]}]});
+  }
+  // Vista previa de tres ciclos. Se comprime el tiempo de la envolvente para mostrar su efecto.
+  function preview(){
+    if(live)return;
+    const values=[[],[],[],[]],a=1-Math.exp(-TAU*fc/(f*200));
+    let y=0;
+    for(let i=-200;i<=600;i++){
+      const phase=(i+200)%200/200;
+      const x=shape==="seno"?Math.sin(TAU*phase):shape==="triangular"?2/Math.PI*Math.asin(Math.sin(TAU*phase)):shape==="cuadrada"?(phase<.5?1:-1):2*((phase+.5)%1)-1;
+      y+=a*(x-y);
+      if(i<0)continue;
+      const z=y*Math.min(1,i/24)*Math.exp(-Math.max(0,i-24)*.00065/decay);
+      [x,y,z,z*level].forEach((v,j)=>values[j].push(v));
+    }
+    values.forEach((v,i)=>trace(i,x=>v[Math.round(x*600)]));
+  }
+  requestAnimationFrame(preview);n.redraw=preview;
+  let time=0;
+  Loop.add(n,dt=>{
+    time+=dt;if(!live||time<(calm()?.25:.033))return;time=0;
+    live.taps.forEach(({tap,data},i)=>{
+      tap.getFloatTimeDomainData(data);
+      const length=Math.min(data.length-1,Math.floor(Snd.ctx.sampleRate*(i<2?3/f:.09)));
+      let start=data.length-length-1;
+      if(i<2)while(start>0&&!(data[start-1]<0&&data[start]>=0))start--;
+      trace(i,x=>data[start+Math.floor(x*length)]);
+    });
+  });
+  return n;
+}
 };

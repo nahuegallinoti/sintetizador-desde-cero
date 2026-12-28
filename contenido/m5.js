@@ -33,7 +33,7 @@ void loop() {
   Serial.println("vivo");
   delay(1000);                   // bloquea 1 s: aceptable solo en una prueba
 }`,"`delay` detiene todo. En el instrumento vas a usar `millis()` para saber cuánto pasó sin frenar la lectura de las teclas."),
-P("¿Por qué no hacer todo en la Raspberry Pi?","La Raspberry Pi 4 es mucho más potente. ¿Para qué sumar un ESP32?","Por dos razones. La Pi 4 **no tiene entradas analógicas**: no puede leer un potenciómetro sin un chip adicional. Y Linux reparte el tiempo entre muchos procesos, así que no garantiza cuándo va a mirar un pin. El ESP32 lee todo a intervalos regulares, sin interrupciones ajenas."),
+P("¿Por qué no hacer todo en la Raspberry Pi?","La Raspberry Pi 4 es mucho más potente. ¿Para qué sumar un ESP32?","Por dos razones. La Pi 4 **no tiene entradas analógicas**: no puede leer un potenciómetro sin un chip adicional. Y Linux reparte el tiempo entre muchos procesos, así que no garantiza cuándo va a mirar un pin. En el ESP32 podés programar el muestreo con un temporizador y medir su regularidad. También hay interrupciones y tareas que compiten por tiempo de CPU."),
 Y(0,`El ESP32-S3 será el **sistema nervioso**: lee el panel, limpia las señales y manda eventos. La Raspberry Pi será el cerebro musical.`)],
 ev:[O("¿Qué son los 8 MB de la denominación R8?",["PSRAM, memoria de trabajo externa al procesador","Espacio para el programa","Velocidad en megahercios"],0,"El programa va en los 16 MB de flash."),O("¿A qué voltaje trabajan los pines del ESP32-S3?",["3,3 V","5 V","12 V"],0,"No toleran 5 V.")]};
 
@@ -140,11 +140,11 @@ I("adc","Girá y mirá el número",`Agregá ruido: las cuentas bailan aunque no 
 
 Pasá de 3,1 V: el código se clava en 4095.`),
 T("Lo que hay que saber del ADC del ESP32-S3",`- Mide hasta unos **3,1 V** con la atenuación máxima (12 dB). El tramo final de una perilla alimentada a 3,3 V no se distingue.
-- El fabricante recomienda quedarse por debajo de **2,9 V** para mantener la exactitud.
+- Los **3,1 V** son nominales. Dejá margen, por ejemplo hasta **2,8 V**, y calibrá el recorrido en tu placa.
 - **ADC1** (GPIO 1 a 10) es independiente. **ADC2** (11 a 20) comparte recursos con el Wi-Fi.
 - Es ruidoso: hay que promediar.
 - Trae calibración de fábrica: \`analogReadMilliVolts\` la usa y devuelve milivoltios.`),
-Q("Una perilla deja de responder en el último 6 % del giro. ¿Por qué?",["El ADC se satura cerca de 3,1 V y la perilla llega a 3,3","La pista está gastada","Falta suavizado"],0,"Se arregla por software, reescalando para que el máximo sea unas 3000 cuentas de milivoltios, o con una resistencia pequeña en serie con el extremo de 3,3 V."),
+Q("Una perilla deja de responder en el último 6 % del giro. ¿Por qué?",["El ADC se satura cerca de 3,1 V y la perilla llega a 3,3","La pista está gastada","Falta suavizado"],0,"Reescalar por software no recupera posiciones que ya se saturaron. Para una pista de 10 kΩ, agregá 1,8 kΩ entre 3,3 V y su extremo superior. El máximo ideal baja a 3,3 × 10/11,8 ≈ 2,80 V. Medí los extremos reales y después reescalá."),
 C("Leer y suavizar","Un filtro paso bajo RC… en una línea de código. `a` cumple el papel de dt ÷ τ.",`
 const int PERILLA = 1;            // GPIO1, ADC1
 float suave = 0;

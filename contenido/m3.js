@@ -65,9 +65,9 @@ ev:[O("¿Qué son las patas 14 y 7 del 74HC14?",["Alimentación y GND","Dos sali
 LEC[23]={steps:[
 T("Una salida que se muerde la cola",`**[[Realimentación|Realimentar]]** es llevar parte de la salida de vuelta a la entrada, para que el circuito reaccione a lo que él mismo hizo.
 
-¿Qué pasa si unís la salida de un inversor con su entrada? Se contradice: “si estoy alto, debo estar bajo; si estoy bajo, debo estar alto”. Nunca encuentra reposo.
+Si la salida cambia, la señal que vuelve modifica la entrada. Para saber si oscilará hay que conocer los umbrales y cuánto tarda la señal en volver. Un inversor común puede quedar en un punto intermedio.
 
-Eso es una oscilación. Solo falta controlar **a qué velocidad** se contradice.`),
+Con un inversor Schmitt y una red RC podemos alternar entre dos niveles de forma predecible. Evitá unir la salida directamente a la entrada.`),
 T("Darle tiempo con R y C",`Ponemos una resistencia en el camino de vuelta y un condensador en la entrada. Ahora la entrada no puede cambiar de golpe: tiene que cargarse a través de R.
 
 1. Salida **alta** (3,3 V). La corriente pasa por R y carga C. La entrada sube.
@@ -96,14 +96,20 @@ T("La cuenta de la frecuencia",`El tiempo de cada ciclo depende de R, de C y de 
 
 {{f = 1 ÷ (k × R × C)}}
 
-El factor k sale de los umbrales. Con los valores **típicos** de la hoja de datos (1,8 y 1,0 V a 3,3 V), k ≈ 1,05. Con R = 10 kΩ y C = 100 nF: **unos 950 Hz**.
+El factor k sale de los umbrales. En el modelo interpolamos los valores típicos de la hoja de datos entre 2 y 4,5 V. Para 3,3 V usamos 1,81 V al subir y 0,98 V al bajar. Así, k ≈ 1,05. Con R = 10 kΩ y C = 100 nF: **unos 950 Hz**.
 
-En los apuntes anteriores del curso figuraba 808 Hz. Venía de suponer umbrales simétricos, del 35 y 65 % (k = 1,24). El método era correcto, los umbrales no correspondían a este chip.`),
+**¿De dónde sale k?** Durante la carga el voltaje se acerca a 3,3 V cada vez más despacio. Para calcular la duración usamos ln, el logaritmo natural. Llamemos Vs al umbral de subida y Vb al de bajada.
+
+{{t de carga = R × C × ln((3,3 − Vb) ÷ (3,3 − Vs))}}
+
+{{t de descarga = R × C × ln(Vs ÷ Vb)}}
+
+Sumá los dos tiempos para obtener el período. Los dos logaritmos suman k. El cálculo de 808 Hz de los primeros apuntes usaba otros umbrales. En la práctica, medí los dos extremos en la pata 1 de tu chip.`),
 E("umbrales","Un chip nunca es igual a otro",`R y C no cambian. Movés solo los umbrales, dentro de lo que el fabricante permite.
 
 La nota se corre muchísimo. **Este oscilador no sale afinado de fábrica**: se ajusta con una perilla.`),
 B("osc","Montalo entero","Ocho pasos. Es el montaje más importante del curso, tomate tu tiempo."),
-K("Pieza por pieza",[["Resistencia de 10 kΩ, patas 1 y 2","Conduce la carga y la descarga de C.","Une salida y entrada del **mismo** inversor.","Más grande, más grave. Con 1 MΩ, unos 9 Hz: golpes sueltos. Si va a la pata 3, el circuito queda mudo."],["Condensador de 100 nF, pata 1 a GND","Pone el tiempo.","Necesita una referencia fija: GND.","Más grande, más grave. Si lo sacás, oscila a megahercios."],["Condensador de 100 nF, VCC a GND","Reserva de energía. **No interviene en la nota**.","Junto al chip.","Mismo valor que el anterior, función distinta: lo que define el papel de un componente es dónde está conectado."],["Cables de 3, 5, 9, 11 y 13 a GND","Dejan quietos a los otros inversores.","Una entrada CMOS al aire oscila sola y consume.","Si ponés a GND una **salida** por error, el chip entrega unos 60 mA contra un máximo de 25."]]),
+K("Pieza por pieza",[["Resistencia de 10 kΩ, patas 1 y 2","Conduce la carga y la descarga de C.","Une salida y entrada del **mismo** inversor.","Más grande, más grave. Con 1 MΩ, unos 9 Hz: golpes sueltos. Si va a la pata 3, el circuito queda mudo."],["Condensador de 100 nF, pata 1 a GND","Pone el tiempo.","Necesita una referencia fija: GND.","Más grande, más grave. Si lo sacás, las capacitancias parásitas y los retardos dominan. Ya no podés predecir la frecuencia con esta cuenta."],["Condensador de 100 nF, VCC a GND","Reserva de energía. **No interviene en la nota**.","Junto al chip.","Mismo valor que el anterior, función distinta: lo que define el papel de un componente es dónde está conectado."],["Cables de 3, 5, 9, 11 y 13 a GND","Dejan quietos a los otros inversores.","Una entrada CMOS al aire puede captar ruido, conmutar y aumentar el consumo.","Si ponés a GND una **salida** por error, el chip entrega unos 60 mA contra un máximo de 25."]]),
 P("¿Oscila si nadie lo escucha?","El circuito está alimentado pero no conectaste ninguna salida de audio. ¿Está funcionando?","Sí. El voltaje sube y baja igual. Un oscilador analógico corre siempre que tiene energía; para silenciarlo no se lo apaga, se **cierra el paso** a su señal. De eso se ocupa el VCA, en la lección 33."),
 R("Frecuencia estable, umbrales típicos y sin ruido.","La nota deriva con la temperatura y el voltaje de alimentación. Para un sintetizador analógico afinado se usan circuitos con compensación de temperatura (los VCO de 1 V por octava). Acá la afinación fina va a venir del motor digital."),
 Y(1,`Este es el **VCO** más simple posible: un oscilador. Le falta poder cambiar de nota, y eso es lo que sigue.`)],
@@ -154,7 +160,7 @@ La intuición: el condensador necesita tiempo para cambiar. Si la señal varía 
 E("bajo","Mirá las esquinas",`Entrada cuadrada, salida redondeada. Son las mismas curvas de carga y descarga de la lección 18.
 
 Subí R o C: la salida se vuelve casi triangular y más chica. Escuchá los dos nodos y comparalos.`),
-T("La frecuencia de corte",`El punto donde empieza a notarse es la **[[frecuencia de corte]]** (*cutoff*):
+T("La frecuencia de corte",`El filtro atenúa de forma gradual. Para comparar filtros usamos un punto de referencia, la **[[frecuencia de corte]]** (*cutoff*):
 
 {{fc = 1 ÷ (2π × R × C)}}
 

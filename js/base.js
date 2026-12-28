@@ -25,7 +25,9 @@ function screen(cv,o){
   const w=cv.clientWidth||600,h=cv.clientHeight||220,d=Math.min(2,devicePixelRatio||1);
   if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
   const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.fillStyle="#10161c";c.fillRect(0,0,w,h);
-  const L=o.noAxis?8:46,R=10,T=o.traces.some(t=>t.name)?28:10,B=o.noAxis?8:24,pw=w-L-R,ph=h-T-B,t0=o.t0??0,t1=o.t1,lo=o.lo??-.2,hi=o.hi??3.5;
+  const legend=o.traces.filter(t=>t.name);
+  const stack=legend.reduce((total,t)=>total+t.name.length*7+34,0)>w-50;
+  const L=o.noAxis?8:46,R=10,T=legend.length?28+(stack?(legend.length-1)*17:0):10,B=o.noAxis?8:24,pw=w-L-R,ph=h-T-B,t0=o.t0??0,t1=o.t1,lo=o.lo??-.2,hi=o.hi??3.5;
   const X=t=>L+(t-t0)/(t1-t0)*pw,Y=v=>T+ph*(1-(v-lo)/(hi-lo));
   c.lineWidth=1;c.strokeStyle="#26323c";c.beginPath();for(let i=0;i<=10;i++){const x=Math.round(L+pw*i/10)+.5;c.moveTo(x,T);c.lineTo(x,T+ph)}
   const ticks=o.ticks||[0,1.65,3.3];for(const v of ticks){const y=Math.round(Y(v))+.5;c.moveTo(L,y);c.lineTo(L+pw,y)}c.stroke();
@@ -42,7 +44,7 @@ function screen(cv,o){
     c.stroke();if(t.dots){c.fillStyle=col;for(const[a,b]of t.dots){c.beginPath();c.arc(X(a),Y(b),3,0,7);c.fill()}}});
   if(o.cursor!==undefined){c.strokeStyle="#fff";c.lineWidth=1;c.beginPath();c.moveTo(X(o.cursor),T);c.lineTo(X(o.cursor),T+ph);c.stroke()}
   c.restore();
-  c.textAlign="left";o.traces.forEach((t,i)=>{if(!t.name)return;c.fillStyle=t.color||CH[i];c.fillRect(lx,11,12,4);c.fillStyle="#d5dfe6";c.fillText(t.name,lx+17,17);lx+=c.measureText(t.name).width+34});
+  c.textAlign="left";o.traces.forEach((t,i)=>{if(!t.name)return;c.fillStyle=t.color||CH[i];const line=stack?legend.indexOf(t)*17:0;c.fillRect(lx,11+line,12,4);c.fillStyle="#d5dfe6";c.fillText(t.name,lx+17,17+line,w-lx-22);if(!stack)lx+=c.measureText(t.name).width+34});
 }
 /* Barras de espectro. bars: [{f,a,l}] con a en 0..1 */
 function spectrum(cv,bars,o={}){
@@ -60,12 +62,12 @@ const Snd={ctx:null,cur:null,vol:.5,subs:new Set,
   setVol(v){this.vol=v;if(this.out)this.out.gain.setTargetAtTime(v*.5,this.ctx.currentTime,.02)},
   /* build(ctx,out) debe devolver {stop(t)} ; aplica fundido para evitar clics */
   play(owner,build){this.stop();const ctx=this.on(),g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(1,ctx.currentTime+.015);g.connect(this.out);
-    const h=build(ctx,g)||{};this.cur={owner,h,g};this.emit();return h},
+    let h;try{h=build(ctx,g)}catch(error){g.disconnect();throw error}if(h===false){g.disconnect();this.emit();return}h??={};this.cur={owner,h,g};this.emit();return h},
   stop(){if(!this.cur)return;const{h,g}=this.cur,t=this.ctx.currentTime;this.cur=null;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.03);setTimeout(()=>{try{h.stop&&h.stop()}catch{}g.disconnect()},60);this.emit()},
   emit(){this.subs.forEach(f=>f())},is(o){return !!this.cur&&this.cur.owner===o}};
 /* Botón Escuchar/Detener ligado a un dueño */
-function listenBtn(label,build,owner={}){const b=el(`<button class="btn listen" type="button"></button>`);const up=()=>{if(!b.isConnected&&b.dataset.r)return Snd.subs.delete(up);b.dataset.r=1;const on=Snd.is(owner);b.classList.toggle("on",on);b.innerHTML=on?`${ICON.stop} Detener`:`${ICON.play} ${label}`;b.setAttribute("aria-pressed",on)};
-  b.innerHTML=`${ICON.play} ${label}`;Snd.subs.add(up);b.onclick=()=>{try{Snd.is(owner)?Snd.stop():(b.dataset.r=1,Snd.play(owner,build))}catch(e){toast("El navegador no pudo iniciar el audio. Revisá si la pestaña está silenciada.")}};b.owner=owner;return b}
+function listenBtn(label,build,owner={}){const b=el(`<button class="btn listen" type="button"></button>`);const up=()=>{if(!b.isConnected)return Snd.subs.delete(up);b.dataset.r=1;const on=Snd.is(owner);b.classList.toggle("on",on);b.innerHTML=on?`${ICON.stop} Detener`:`${ICON.play} ${label}`;b.setAttribute("aria-pressed",on)};
+  b.innerHTML=`${ICON.play} ${label}`;Snd.subs.add(up);requestAnimationFrame(up);b.onclick=()=>{try{Snd.is(owner)?Snd.stop():(b.dataset.r=1,Snd.play(owner,build))}catch(e){toast("El navegador no pudo iniciar el audio. Revisá si la pestaña está silenciada.")}};b.owner=owner;return b}
 /* Oscilador por armónicos: h = [[sen,cos]...] desde el armónico 1 */
 const pwave=(ctx,h)=>{const re=new Float32Array(h.length+1),im=new Float32Array(h.length+1);h.forEach((x,i)=>{im[i+1]=x[0]||0;re[i+1]=x[1]||0});return ctx.createPeriodicWave(re,im,{disableNormalization:true})};
 /* Simula un nodo del circuito a velocidad real y lo devuelve como bucle de audio sin saltos */
@@ -94,7 +96,9 @@ let sid=0;
 /* Deslizador. o:{l,min,max,step,v,u,log,f}  cb(valor) */
 function slider(o,cb){const id="s"+(++sid),lg=o.log,to=v=>lg?Math.log(v/o.min)/Math.log(o.max/o.min)*1000:v,fr=x=>lg?o.min*Math.pow(o.max/o.min,x/1000):x,F=o.f||(v=>o.u?fmt(v,o.u):(+v.toPrecision(3)).toLocaleString("es"));
   const n=el(`<div class="sl"><label for="${id}">${o.l}</label><output for="${id}">${F(o.v)}</output><input id="${id}" type="range" min="${lg?0:o.min}" max="${lg?1000:o.max}" step="${lg?1:o.step||(o.max-o.min)/200}" value="${to(o.v)}"></div>`);
-  const i=$("input",n);i.oninput=()=>{const v=fr(+i.value);$("output",n).textContent=F(v);cb(v)};n.set=v=>{i.value=to(v);$("output",n).textContent=F(v)};return n}
+  const i=$("input",n);
+  function show(v){$("output",n).textContent=F(v);i.setAttribute("aria-valuetext",F(v))}
+  show(o.v);i.oninput=()=>{const v=fr(+i.value);show(v);cb(v)};n.set=v=>{i.value=to(v);show(v)};return n}
 function seg(opts,v,cb,label=""){const n=el(`<div class="seg" role="group" aria-label="${esc(label)}">${opts.map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${k===v}">${t}</button>`).join("")}</div>`);
   n.onclick=e=>{const b=e.target.closest("button");if(!b)return;$$("button",n).forEach(x=>x.setAttribute("aria-pressed",x===b));cb(b.dataset.k)};return n}
 const stats=list=>`<dl class="stats">${list.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`;

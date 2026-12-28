@@ -1,12 +1,19 @@
 # Sintetizador desde cero
 
-Curso interactivo de electrónica: 59 temas en 485 pasos, protoboard con simulación eléctrica real, esquemas animados y laboratorios de sonido.
+Curso interactivo de electrónica: 59 temas en 485 pasos, 59 casos de práctica, protoboard con simulación eléctrica, esquemas animados y laboratorios de sonido.
 
 ## Abrir
 
 Abrí `index.html` en el navegador. No hay dependencias ni compilación. También funciona con `python -m http.server 8000`.
 
 La única conexión externa es la tipografía (Google Fonts). Sin internet usa la del sistema.
+
+## Recorrido
+
+- **Inicio**. Cambiá forma de onda, frecuencia, corte, decaimiento y nivel. En reposo los trazos ilustran el efecto de cada etapa con una envolvente comprimida en el tiempo. Al reproducir se muestran las muestras de Web Audio.
+- **Temas**. El selector de pasos permite volver a una explicación o compartirla mediante una URL como `#leccion-24-2`. El caso del cierre tiene pista y reintento. No marca el tema como entendido ni modifica la puntuación.
+- **Placa**. Elegí un componente y tocá los agujeros. También podés localizar una coordenada, moverte con las flechas y confirmar con Intro. Esc cancela la herramienta. T+ y T− son los carriles de arriba, B+ y B− los de abajo. Escribí el signo menos normal del teclado.
+- **Mediciones**. Cada punta se puede arrastrar o seleccionar con su botón y ubicar con un toque. La guía conserva las mediciones sucesivas y vuelve a comprobar el montaje al editar. Ver pista muestra una distribución posible sin modificar la placa.
 
 ## Traer tu progreso
 
@@ -28,6 +35,8 @@ Sin progreso previo arranca igual que la anterior: temas 1 a 27 confirmados. Los
 | `js/proto-ui.js` | Placa interactiva, multímetro, osciloscopio, guía |
 | `js/esquema.js`, `js/esquemas-def.js` | Esquemas vivos y sus definiciones |
 | `js/interactivos.js` | Laboratorios de sonido y herramientas |
+| `js/taller.js` | Ciclo del 74HC14, respuesta RC, contactos y casos |
+| `contenido/practica.js` | Un caso por tema, con pista y explicación |
 | `js/figuras.js` | Dibujos técnicos estáticos |
 | `js/base.js` | Animación, color por voltaje, pantallas, audio |
 | `js/app.js` | Rutas, lecciones por pasos, repaso, apuntes, guardado |
@@ -38,6 +47,8 @@ Sin progreso previo arranca igual que la anterior: temas 1 a 27 confirmados. Los
 Cada lección es `LEC[n] = {steps: [...], ev: [...]}`. Los constructores están al final de `contenido/temas.js`: `T` texto, `E` esquema, `I` interactivo, `B` montaje, `K` pieza por pieza, `P` qué pasa si, `Q` pregunta, `R` modelo y realidad, `C` código, `Y` aplicación al sintetizador. El texto acepta `**negrita**`, `[[término del glosario]]` y `{{fórmula}}`.
 
 ## Pruebas
+
+Ejecutá `node --test tests/*.test.js` para todas las pruebas de Node. La prueba opcional `python tests/interfaz.py` requiere Playwright para Python y Google Chrome. Usa un perfil aislado, sin abrir el progreso personal. Comprueba los 32 montajes y los pasos del curso en dos anchos de pantalla.
 
 ```
 node tests/motor.test.js      # motor contra soluciones analíticas

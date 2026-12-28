@@ -5,7 +5,9 @@ T("Todo lo que tocás ya tiene electricidad",`La materia está hecha de átomos.
 
 En un metal como el cobre, algunos electrones no pertenecen a ningún átomo en particular: van de uno a otro. Por eso el cobre es un **[[conductor]]**. En el plástico que recubre el cable los electrones están atados: es un **[[aislante]]**.
 
-La electricidad útil no consiste en fabricar cargas. Consiste en **mover de forma ordenada las que ya están ahí**.`),
+La pila separa cargas mediante reacciones químicas. Al cerrar el circuito, el campo eléctrico produce un pequeño movimiento neto de los electrones que ya estaban en el metal.
+
+**Distinguí carga y energía.** En una rama en serie, al LED le llega tanta carga por segundo como la que sale. Lo que recibe es energía, que transforma en luz y calor.`),
 I("electrones","Mirá el cable por dentro",`Este es un tramo de cobre. Los átomos no se mueven de su lugar; los electrones libres se agitan al azar, y la pila les suma un empuje hacia un lado.
 
 Subí el voltaje y mirá la deriva. Después abrí el circuito: los electrones siguen ahí, pero dejan de avanzar.`),
@@ -69,7 +71,11 @@ Los electrones en movimiento chocan con los átomos y les ceden energía. El mat
 La misma palabra nombra dos cosas: la **propiedad** y el **componente** que se fabrica con un valor conocido.`),
 E("ohm","Movela y mirá la corriente",`El voltaje entre las patas está fijo. Subí la resistencia de 1 kΩ a 2 kΩ: la corriente baja a la mitad. Bajala a 100 Ω: se multiplica por diez.
 
-Mirá también la potencia. Es energía por segundo, en **vatios (W)**, y termina como calor.`),
+La **potencia** indica cuánta energía se transforma cada segundo. En una resistencia termina como calor. Un vatio (W) equivale a un julio por segundo.
+
+{{P = V × I = I² × R = V² ÷ R}}
+
+Las dos últimas expresiones valen para una resistencia óhmica. Usá la tensión entre sus propias patas. Por ejemplo, 3,3 V sobre 1 kΩ producen 3,3 mA y unos 11 mW.`),
 Q("Con la fuente fija, cambiás una resistencia de 1 kΩ por una de 10 kΩ. ¿Qué pasa con la corriente?",["Baja a la décima parte","Sube diez veces","No cambia, porque la fuente es la misma"],0,"A igual voltaje, corriente y resistencia son inversamente proporcionales."),
 T("Resistencia y voltaje no son rivales",`Es frecuente oír que una resistencia “baja el voltaje”. Es una verdad a medias que confunde.
 

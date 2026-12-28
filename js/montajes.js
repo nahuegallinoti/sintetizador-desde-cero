@@ -13,7 +13,7 @@ const COLN=Array.from({length:30},(_,i)=>i+1);
 const strips=(a,n)=>COLN.flatMap(c=>["A"+c,"F"+c]).filter(h=>a.net(h)===n);
 const other=(a,p,n)=>{const x=a.pin(p,0),y=a.pin(p,1);return x===n?y:y===n?x:null};
 const chip=(a,k="hc14")=>a.of(k)[0];
-const cp=(a,n,k)=>a.pin(chip(a,k),n-1);
+const cp=(a,n,k)=>chip(a,k)?a.pin(chip(a,k),n-1):null;
 const powered=(a,k,v,g)=>chip(a,k)&&cp(a,v,k)===a.P&&cp(a,g,k)===a.G;
 const inA=(v,x,y)=>v>=x&&v<=y;
 const range=(a,h,T=.05)=>a.freq(h,T);
@@ -104,7 +104,7 @@ reostato:{title:"Brillo regulable",parts:["wire","res","led","pot"],steps:[
 divisor:{title:"Fabricar un voltaje a pedido",parts:["wire","pot","res"],meter:{mode:"V"},steps:[
   {t:"Colocá un potenciómetro de 10 kΩ con la pata 1 a 3,3 V y la pata 3 a GND.",why:"Los extremos de la pista van a los dos polos.",hint:"Con el potenciómetro en E8: cable del + a A8 y del − a A12.",ok:a=>a.of("pot").some(p=>[a.pin(p,0),a.pin(p,2)].includes(a.P)&&[a.pin(p,0),a.pin(p,2)].includes(a.G)),sol:[...RAIL,{k:"pot",h:["J8"],v:1e4,pos:.7},RED("T+8","A8"),W("E8","F8","rojo"),BLU("T-12","A12"),W("E12","F12","azul")]},
   {t:"Medí el cursor respecto de GND.",why:"Roja en la columna de la pata 2, negra en −.",ok:a=>a.of("pot").some(p=>met(a,"V",a.pin(p,1),a.G)),meter:{mode:"V",red:"G10",black:"T-20"}},
-  {t:"Girá el eje hasta leer entre 1,6 y 1,7 V.",why:"La mitad de la pista, la mitad del voltaje.",ok:a=>met(a,"V")&&inA(a.reading(),1.6,1.7),edit:m=>{m.parts.find(p=>p.k==="pot").pos=.5}}],
+  {t:"Girá el eje hasta leer entre 1,6 y 1,7 V.",why:"La mitad de la pista, la mitad del voltaje.",ok:a=>a.of("pot").some(p=>met(a,"V",a.pin(p,1),a.G))&&inA(a.reading(),1.6,1.7),edit:m=>{m.parts.find(p=>p.k==="pot").pos=.5}}],
   end:"Este voltaje es lo que va a leer el ESP32 en cada perilla del panel.",
   tries:[{q:"¿Y si cuelgo una carga de 1 kΩ del cursor a GND?",a:"Queda en paralelo con el tramo inferior (5 kΩ) y el voltaje cae de 1,65 a unos 0,47 V. Un divisor solo mantiene su valor si lo que conectás tiene mucha más resistencia que él.",do:m=>{m.add(R("I10","I14",1e3));m.add(BLU("B-14","J14"))}},
     {q:"¿Y si conecto el cursor a GND?",a:"Al girar hacia el extremo de 3,3 V, la pista se acorta hasta casi 0 Ω entre + y −. El potenciómetro se quema.",do:m=>{m.add(BLU("B-10","H10"));m.parts.find(p=>p.k==="pot").pos=.02}}]},
@@ -165,7 +165,7 @@ paso_bajo:{title:"Suavizar la cuadrada",parts:["wire","res","cap"],start:OSC,sco
   {t:"De la salida del oscilador, 4,7 kΩ hacia una columna libre.",why:"La señal entra al filtro por acá.",ok:a=>a.of("res",4700).some(r=>{const o=other(a,r,cp(a,2));return o&&o!==a.G&&o!==cp(a,1)}),sol:[R("H6","H20",4700)]},
   {t:"Desde esa columna, 100 nF a GND.",why:"Para los cambios rápidos el condensador es un camino fácil a masa.",ok:a=>a.of("res",4700).some(r=>{const o=other(a,r,cp(a,2));return o&&a.between("cap",o,a.G,1e-7)}),sol:[C("I20","I22"),BLU("B-22","J22")]},
   {t:"Poné CH2 en el nodo filtrado y compará.",ok:a=>a.of("res",4700).some(r=>probe(a,"b",other(a,r,cp(a,2)))),scope:{b:"F20"}}],
-  end:"La salida es el voltaje del condensador. Mové CH1 a ese nodo para oír la versión filtrada.",
+  end:"La salida es el voltaje del condensador. Elegí Oír CH2 para escuchar la versión filtrada.",
   tries:[{q:"¿Y si intercambio R y C?",a:"Se convierte en paso alto: pasan los cambios bruscos y se pierde lo lento.",do:m=>{m.parts=m.parts.filter(p=>!(p.k==="res"&&p.v===4700)&&!(p.k==="cap"&&p.h.includes("I20")));m.add(C("H6","H20"));m.add(R("I20","I22",4700))}},
     {q:"¿Y si saco la resistencia y dejo un cable?",a:"El condensador queda colgado directo de la salida del chip. No filtra y le exige picos de corriente en cada flanco.",do:m=>{const r=m.parts.find(p=>p.k==="res"&&p.v===4700);r.k="wire";r.col="naranja"}},
     {q:"¿Y si saco el condensador?",a:"Sin camino a masa no circula corriente por R, así que no hay caída: la señal sale igual que entró.",do:m=>{m.parts=m.parts.filter(p=>!(p.k==="cap"&&p.h.includes("I20")))}}]},
@@ -200,7 +200,7 @@ buffer:{title:"Un buffer para no cargar la señal",parts:["wire","res","opa"],st
   {t:"Mirá la lectura: el cursor debería dar 1,65 V, pero la carga de 10 kΩ lo hunde. Colocá el MCP6002 con la pata 1 en la columna 14.",ok:a=>a.has("opa"),sol:[{k:"opa",h:["F14"]}]},
   {t:"Alimentalo: pata 8 a 3,3 V, pata 4 a GND.",ok:a=>powered(a,"opa",8,4),sol:[RED("T+14","A14"),BLU("B-17","J17")]},
   {t:"Uní la salida (pata 1) con la entrada − (pata 2).",why:"Realimentación negativa total: la salida copia a la entrada +.",ok:a=>cp(a,1,"opa")===cp(a,2,"opa"),sol:[GRN("G14","G15")]},
-  {t:"Llevá el cursor del potenciómetro a la entrada + (pata 3) y mudá la carga de 10 kΩ a la salida.",why:"Quitá la carga del cursor y conectala entre la pata 1 y GND.",ok:a=>{const p=a.of("pot")[0];if(!p||a.pin(p,1)!==cp(a,3,"opa")||!a.between("res",cp(a,1,"opa"),a.G,1e4)||a.between("res",a.pin(p,1),a.G))return false;const s=a.sim(.01);return true},edit:m=>{m.parts=m.parts.filter(p=>!(p.k==="res"))},sol:[W("I5","I16"),R("H14","H10",1e4),W("H9","I10","azul")]},
+  {t:"Llevá el cursor del potenciómetro a la entrada + (pata 3) y mudá la carga de 10 kΩ a la salida.",why:"Quitá la carga del cursor y conectala entre la pata 1 y GND.",ok:a=>{const p=a.of("pot")[0];if(!p||a.pin(p,1)!==cp(a,3,"opa")||!a.between("res",cp(a,1,"opa"),a.G,1e4)||a.between("res",a.pin(p,1),a.G))return false;return true},edit:m=>{m.parts=m.parts.filter(p=>!(p.k==="res"))},sol:[W("I5","I16"),R("H14","H10",1e4),W("H9","I10","azul")]},
   {t:"Medí la salida.",ok:a=>met(a,"V",cp(a,1,"opa"),a.G)&&inA(a.reading(),1.55,1.75),meter:{mode:"V",red:"I14",black:"B-20"}}],
   end:"1,65 V con la misma carga. El operacional pone la corriente; el divisor solo pone la referencia. La otra mitad del chip está sin usar: en un montaje definitivo se conecta también como seguidor con la entrada a GND.",
   tries:[{q:"¿Y si conecto la realimentación a la entrada + en vez de la −?",a:"La salida refuerza cualquier diferencia en lugar de corregirla y se va a un extremo, 0 o 3,3 V. Realimentación positiva: así funciona un comparador con histéresis, no un amplificador.",do:m=>{const g=m.parts.find(p=>p.k==="wire"&&p.h.includes("G15"));g.h=["G14","H16"];m.parts.find(p=>p.k==="wire"&&p.h.includes("I16")).h=["I5","I15"]}}]},
@@ -226,7 +226,7 @@ salida:{title:"Preparar una salida de línea",parts:["wire","res","cap"],start:[
 pulsador:{title:"Botón con pull-up",parts:["wire","res","btn"],start:RAIL,meter:{mode:"V"},steps:[
   {t:"De 3,3 V, 10 kΩ hacia una columna libre: será el nodo que lee el pin.",ok:a=>a.of("res",1e4).some(r=>{const o=other(a,r,a.P);return o&&o!==a.G}),sol:[RED("T+4","A4"),R("B4","B10",1e4)]},
   {t:"Pulsador entre ese nodo y GND.",ok:a=>a.of("res",1e4).some(r=>{const o=other(a,r,a.P);return a.of("btn").some(b=>{const s=[a.pin(b,0),a.pin(b,2)];return s.includes(o)&&s.includes(a.G)})}),sol:[{k:"btn",h:["F10"]},BLU("T-12","A12")]},
-  {t:"Multímetro en el nodo: 3,3 V con el botón suelto.",ok:a=>met(a,"V",undefined,a.G)&&a.reading()>3.2,meter:{mode:"V",red:"D10",black:"T-20"}},
+  {t:"Multímetro en el nodo: 3,3 V con el botón suelto.",ok:a=>a.of("res",1e4).some(r=>met(a,"V",other(a,r,a.P),a.G))&&a.reading()>3.2,meter:{mode:"V",red:"D10",black:"T-20"}},
   {t:"Mantenelo pulsado y mirá la lectura.",ok:a=>a.of("btn").some(b=>b.on),edit:m=>{m.parts.find(p=>p.k==="btn").on=true}}],
   end:"Suelto lee 1, pulsado lee 0. Lógica invertida: es lo normal con pull-up.",
   tries:[{q:"¿Y si saco la resistencia y dejo solo el botón?",a:"Suelto, el pin queda al aire y lee ruido: notas fantasma. La resistencia le da un valor por defecto.",do:m=>{m.parts=m.parts.filter(p=>p.k!=="res");m.parts.find(p=>p.k==="btn").on=false}},
@@ -234,7 +234,7 @@ pulsador:{title:"Botón con pull-up",parts:["wire","res","btn"],start:RAIL,meter
 adc:{title:"Una perilla lista para el ESP32",parts:["wire","pot","cap","res"],start:RAIL,meter:{mode:"V"},steps:[
   {t:"Potenciómetro de 10 kΩ como divisor entre 3,3 V y GND.",ok:a=>a.of("pot",1e4).some(p=>[a.pin(p,0),a.pin(p,2)].includes(a.P)&&[a.pin(p,0),a.pin(p,2)].includes(a.G)),sol:[{k:"pot",h:["J8"],v:1e4,pos:.6},RED("T+8","A8"),W("E8","F8","rojo"),BLU("B-13","F12")]},
   {t:"100 nF entre el cursor y GND.",why:"Reserva local para el instante en que el ADC toma la muestra, y filtro de ruido.",ok:a=>a.of("pot").some(p=>a.between("cap",a.pin(p,1),a.G,1e-7)),sol:[C("G10","G15"),BLU("B-15","J15")]},
-  {t:"Medí el cursor y llevalo a menos de 0,2 V.",why:"Verificá que el recorrido completo quede dentro de 0 a 3,3 V.",ok:a=>a.of("pot").some(p=>met(a,"V",a.pin(p,1),a.G))&&a.reading()<.2,meter:{mode:"V",red:"I10",black:"B-20"},edit:m=>{const p=m.parts.find(p=>p.k==="pot");p.pos=.98}}],
+  {t:"Medí el cursor y llevalo a menos de 0,2 V.",why:"Verificá que el recorrido completo quede dentro de 0 a 3,3 V.",ok:a=>a.power&&a.of("pot").some(p=>met(a,"V",a.pin(p,1),a.G))&&a.reading()<.2,meter:{mode:"V",red:"I10",black:"B-20"},edit:m=>{const p=m.parts.find(p=>p.k==="pot");p.pos=.98}}],
   end:"El cursor va a un pin de ADC1 (GPIO1, 2 o 4 a 10). Todavía no lo conectes: primero verificá con el multímetro que nunca supere 3,3 V.",
   tries:[{q:"¿Y si uso un potenciómetro de 1 MΩ?",a:"El divisor quedaría con una resistencia equivalente de hasta 250 kΩ. El ADC necesita cargar su condensador interno en microsegundos y leería mal. Entre 1 y 10 kΩ es lo habitual."}]},
 voz:{title:"La primera voz completa",parts:["hc14","wire","res","cap","pot"],start:RAIL,scope:{a:"J6",tdiv:1e-3},steps:[

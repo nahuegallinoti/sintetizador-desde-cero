@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sintetizador desde cero</title>
-<meta name="claude:search" content="Curso interactivo de electrónica en español para construir un sintetizador musical con ESP32-S3 y Raspberry Pi 4. Tiene 59 lecciones en pasos cortos, protoboard virtual con simulación de circuitos, multímetro, osciloscopio, esquemas animados, laboratorios de sonido y repaso espaciado.">
+<meta name="description" content="Curso interactivo de electrónica en español para construir un sintetizador musical con ESP32-S3 y Raspberry Pi 4. Tiene 59 lecciones en pasos cortos, protoboard virtual con simulación de circuitos, multímetro, osciloscopio, esquemas animados, laboratorios de sonido y repaso espaciado.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <script>try{const s=JSON.parse(localStorage.getItem("sintetizador-estudio-v3")||localStorage.getItem("sintetizador-estudio-v2")||"{}");document.documentElement.dataset.theme=s.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}catch(e){}</script>
 </head>
 <body>
+<a class="skip" href="#page">Saltar al contenido</a>
 <div class="scrim" id="scrim"></div>
 <div class="app">
   <aside class="side" id="side">
@@ -21,7 +22,7 @@
   </aside>
   <main class="main">
     <header class="top">
-      <button class="icb menu" id="menu" aria-label="Abrir temario"></button>
+      <button class="icb menu" id="menu" aria-label="Abrir temario" aria-controls="side" aria-expanded="false"></button>
       <span class="where" id="where"></span>
       <label class="vol" title="Volumen"><span id="volic"></span><input id="vol" type="range" min="0" max="1" step=".01" aria-label="Volumen de los sonidos"></label>
       <button class="icb" id="bm" aria-label="Guardar en favoritos"></button>
@@ -50,6 +51,8 @@
 <script src="contenido/m6.js"></script>
 <script src="contenido/m7.js"></script>
 <script src="contenido/dudas.js"></script>
+<script src="contenido/practica.js"></script>
+<script src="js/taller.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

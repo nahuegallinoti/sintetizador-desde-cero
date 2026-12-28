@@ -103,8 +103,8 @@ ev:[O("El multímetro marca −1,84 V sobre un LED encendido. ¿Qué pasó?",["L
 LEC[14]={steps:[
 T("El instrumento pone la energía",`En modo **resistencia (Ω)** el multímetro aplica su propia tensión, pequeña y conocida, mide la corriente que resulta y calcula R con la ley de Ohm.
 
-De ahí sale la regla de oro: **siempre con la fuente apagada**. Si el circuito ya tiene voltaje, la cuenta sale mal y el instrumento puede dañarse. Además hay que esperar a que se descarguen los condensadores grandes.`),
-T("Continuidad: el modo que pita",`La **[[continuidad]]** es un caso particular: pita si entre las puntas hay una resistencia muy baja, por lo general menos de unas decenas de ohmios.
+De ahí sale la regla de oro: **siempre con la fuente apagada**. Si el circuito ya tiene voltaje, la cuenta sale mal y el instrumento puede dañarse. Desconectá también el USB y las pilas. Verificá en voltaje continuo que los condensadores estén descargados antes de pasar a Ω. No unas las patas de un condensador con un cable para descargarlo.`),
+T("Continuidad: el modo que pita",`La **[[continuidad]]** sirve para seguir un cable o una tira de la placa. El instrumento pita si entre las puntas hay una resistencia muy baja, por lo general menos de unas decenas de ohmios.
 
 Responde una sola pregunta: **¿están unidos?** Es tu herramienta para encontrar cables cortados, comprobar soldaduras y descubrir cortocircuitos.
 

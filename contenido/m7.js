@@ -154,7 +154,7 @@ En la PCB, un plano de GND entero cumple la misma función si ubicás los bloque
 P("20 milésimas de ohmio","Un cable de GND compartido de 20 mΩ lleva los 900 mA de la Pi. ¿Cuánto aparece sobre la referencia del audio?","0,02 × 0,9 = **18 mV**, y variando con cada tarea del procesador. Una señal de línea tiene unos 300 mV: ese ruido queda a apenas 24 dB por debajo. Se oye perfectamente."),
 T("El bucle de masa",`Un zumbido grave constante (50 Hz en Europa, 60 en buena parte de América) que aparece al conectar el instrumento a otro equipo: hay **dos** caminos de masa formando un lazo que capta campo magnético.
 
-Se corta alimentando los equipos desde la misma regleta, o con un **transformador aislador de audio** en la salida. Nunca anules la conexión de tierra de un enchufe: es una protección para personas.`),
+Usar la misma regleta puede reducir el zumbido. Un **transformador aislador de audio** adecuado permite interrumpir el lazo en la señal. Nunca anules la conexión de tierra de un enchufe: es una protección para personas.`),
 Y(null,`Conector de entrada, interruptor, fusible rearmable de 3 A, y tres ramas desde el mismo punto: Raspberry Pi, ESP32 con panel, y analógica con su regulador.`)],
 ev:[O("¿Qué hace el condensador de desacoplo junto a un chip?",["Le entrega energía al instante en sus picos de consumo","Fija la nota","Baja el voltaje a 3,3 V"],0,"Y evita que esos picos viajen por la alimentación."),O("¿Podés unir las salidas de 5 V de dos fuentes para sumar corriente?",["No, salvo que estén diseñadas para eso","Sí, siempre","Sí, si son de la misma marca"],0,"La de mayor voltaje empuja corriente dentro de la otra.")]};
 
@@ -208,11 +208,11 @@ LEC[59]={steps:[
 T("El primer encendido",`La lista, en orden y sin saltear:
 
 1. **Mirar.** Polaridades, muescas, puentes de estaño, trozos de alambre sueltos.
-2. **Sin chips ni módulos**, medir entre 5 V y GND, y entre 3,3 V y GND: nada de continuidad sostenida.
-3. Encender **con límite de corriente**, o con un medidor USB a la vista. Si pasa de lo esperado, apagar.
-4. Medir 5 V y 3,3 V en cada zócalo.
+2. **Sin alimentación, con los condensadores descargados y sin módulos enchufables**, comprobá que no haya cortos entre cada carril y GND. Un pitido breve puede deberse a la carga de un condensador.
+3. Probá cada bloque con una fuente de baja tensión y **límite de corriente** ajustado al consumo previsto. Un medidor USB solo indica el consumo. Si la corriente supera lo previsto, desconectá.
+4. Verificá la tensión y la polaridad que corresponden a **cada** zócalo según su esquema.
 5. Apagar, poner los chips, encender y volver a medir.
-6. Tocar los componentes con el dorso del dedo: nada debe quemar.`),
+6. Controlá el consumo y la temperatura sin tocar componentes energizados. Si aparece calentamiento inesperado, desconectá y revisá antes de repetir.`),
 T("Buscar fallas como en software",`Es una **bisección**. La señal recorre una cadena: si a la salida no hay nada, medí **en el medio**.
 
 - ¿Está bien ahí? El problema está después.
@@ -229,7 +229,7 @@ T("Calibrar",`Ningún instrumento sale exacto. Lo que se mide y se corrige:
 - **Latencia**: osciloscopio entre tecla y salida.
 
 Los valores se guardan en la flash del ESP32, con la biblioteca \`Preferences\`.`),
-R("Las averías del simulador son claras y siempre reproducibles.","Las reales pueden ser **intermitentes**: solo en caliente, solo al mover un cable. Hacelas aparecer: presioná conectores, calentá con un secador suave, hacé vibrar la caja mientras miras el osciloscopio."),
+R("Las averías del simulador son claras y siempre reproducibles.","Las reales pueden ser **intermitentes**: solo en caliente, solo al mover un cable. Registrá en qué condiciones ocurre el fallo. Con todo desconectado, revisá conectores, alivios de tensión y continuidad. Repetí la medición después de cada cambio."),
 T("Lo que sabés hacer ahora",`Entendés cada etapa desde el electrón hasta el oído, y sabés por qué cada pieza está donde está. El camino que sigue, en el mundo físico:
 
 1. Un LED y una resistencia. Sí, de nuevo: con las manos es otra cosa.
