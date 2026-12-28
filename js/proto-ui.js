@@ -24,15 +24,34 @@ function drawPart(p,live={}){
     case"npn":{const[x,y]=P[0],u=y<190?-1:1;s=P.map(q=>`<path d="M${q[0]} ${q[1]}v${u*12}" class="lead"/>`).join("")+`<path d="M${x-4} ${y+u*10}h48v${u*8}q-24 ${u*24} -48 0z" fill="#26292f" stroke="#0e0f12"/>`+P.map((q,i)=>`<text x="${q[0]}" y="${q[1]+(u<0?16:-8)}" class="pin">${"CBE"[i]}</text>`).join("");break}
     case"hc14":case"opa":{const n=p.k==="hc14"?7:4,[x,y]=P[0],w=(n-1)*20;s=P.map((q,i)=>`<rect x="${q[0]-3.5}" y="${i<n?q[1]-13:q[1]}" width="7" height="13" fill="#b6bcc6"/>`).join("")+`<rect x="${x-9}" y="${y-50}" width="${w+18}" height="40" rx="3" fill="#23262c" stroke="#0e0f12"/><path d="M${x-9} ${y-37}a7 7 0 0 1 0 14" fill="#3b4049"/><text x="${x+w/2}" y="${y-26}" text-anchor="middle" fill="#e9ecf1" font-size="13">${KINDS[p.k].name}</text>`+P.map((q,i)=>`<text x="${q[0]}" y="${i<n?q[1]+14:q[1]-8}" class="pin">${i+1}</text>`).join("");break}
   }
+  if(live.vals&&["res","cap","ecap","pot"].includes(p.k)){
+    const tx=fmt(p.v||1e4,KINDS[p.k].unit).replace(" ","\u2009");
+    if(p.k==="pot"){const up=a[1]<190;s+=`<text x="${a[0]+40}" y="${a[1]+(up?-52:61)}" class="val">${tx}</text>`}
+    else{let g=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(g>90||g<=-90)g+=180;s+=`<text transform="translate(${(a[0]+b[0])/2} ${(a[1]+b[1])/2}) rotate(${g})" y="${p.k==="ecap"?-16:-10}" class="val">${tx}</text>`}
+  }
   return s}
 
-const MODES={V:"Voltaje",A:"Corriente","Ω":"Resistencia",C:"Continuidad"};
+/* Montaje terminado de una práctica, sin pasar por la interfaz */
+function refParts(L){
+  const m=new ProtoModel(structuredClone(L.start||[]));
+  if(L.fault||L.reto)return m.parts;
+  for(const st of L.steps){st.edit?.(m);for(const p of st.sol||[])m.add(structuredClone(p))}
+  return m.parts}
+/* Miniatura estática de la placa */
+const boardThumb=parts=>`<svg class="thumb" viewBox="0 0 660 376" aria-hidden="true"><defs><pattern id="agujeros" width="20" height="20" patternUnits="userSpaceOnUse" x="30" y="68"><rect x="7" y="7" width="6" height="6" rx="1.5"/></pattern></defs><rect width="660" height="376" class="brd"/><rect x="8" y="182" width="644" height="12" class="rav"/><path d="M34 9H626M34 325H626" class="rl r"/><path d="M34 51H626M34 367H626" class="rl b"/>${[[10,40],[68,100],[208,100],[326,40]].map(([y,h])=>`<rect x="30" y="${y}" width="600" height="${h}" fill="url(#agujeros)" ${h===40?'transform="translate(0 0)"':""}/>`).join("")}${[...parts].sort((a,b)=>(a.k==="wire")-(b.k==="wire")).map(p=>drawPart(p)).join("")}</svg>`;
+/* Lista de materiales: [cantidad, nombre] */
+function bom(parts){
+  const M=new Map();
+  for(const p of parts){const k=p.k==="wire"?"Cable":Proto.label(p);M.set(k,(M.get(k)||0)+1)}
+  return[...M].sort((a,b)=>(a[0]==="Cable")-(b[0]==="Cable")).map(([k,n])=>[n,k])}
+
+const MODES={V:"Voltaje",A:"Corriente","Ω":"Resistencia",C:"Continuidad",Hz:"Frecuencia"};
 class Board{
   /* o: {lab, parts(kinds permitidos), saved, onsave} */
   constructor(o={}){
     this.o=o;this.lab=o.lab||null;const L=this.lab;
     this.m=new ProtoModel(structuredClone(o.saved?.parts||L?.start||[]));this.m.supply.on=o.saved?.power??true;
-    this.kinds=L?.parts||Object.keys(KINDS);this.view={volt:true,flow:true,strips:L?.strips??false};this.speed=1;
+    this.kinds=L?.parts||Object.keys(KINDS);this.view={volt:!L?.fault,flow:!L?.fault,vals:true,strips:L?.strips??false};this.speed=1;
     this.undoS=[];this.redoS=[];this.stepI=0;this.historySteps=new Set(o.saved?.history||[]);this.meter=null;this.scope=null;this.acc={t:0};this.vavg={};this.iavg=new Map;
     this.node=el(`<div class="lab"><div class="lab-main"><div class="lab-bar"></div><div class="pal" role="toolbar" aria-label="Componentes"></div><div class="bwrap"><svg class="bsvg" viewBox="0 0 660 376" tabindex="0" role="application" aria-label="Protoboard. Flechas para mover el cursor, Intro para elegir un agujero."></svg></div><p class="bstat" aria-live="polite"></p><div class="insp"></div><div class="diag"></div></div><div class="lab-side"></div></div>`);
     this.svg=$(".bsvg",this.node);
@@ -42,14 +61,15 @@ class Board{
     this.side();this.changed(true);Loop.add(this.node,dt=>this.frame(dt));
   }
   tools(){
-    const wrap=$(".bwrap",this.node);
+    const wrap=$(".bwrap",this.node),fit=matchMedia("(min-width:900px)").matches;
+    this.svg.style.minWidth=fit?"0px":"660px";
     const tools=el(`<div class="board-tools">
-      <label>Zoom <select aria-label="Zoom de la placa"><option value="0">Ajustar</option><option value="660" selected>100 %</option><option value="990">150 %</option><option value="1320">200 %</option></select></label>
+      <label>Zoom <select aria-label="Zoom de la placa"><option value="0" ${fit?"selected":""}>Ajustar</option><option value="660" ${fit?"":"selected"}>100 %</option><option value="990">150 %</option><option value="1320">200 %</option></select></label>
       <form><label>Ir a <input maxlength="4" placeholder="F5" aria-label="Agujero, por ejemplo F5 o T+3"></label>
       <button class="btn" type="submit">Localizar</button></form>
       <button class="btn q" type="button" data-cancel>Cancelar</button>
     </div>`);
-    wrap.before(tools);
+    $(".bstat",this.node).after(tools);
     $("select",tools).onchange=e=>{this.svg.style.minWidth=e.target.value+"px";this.center(this.kc||"E15")};
     $("form",tools).onsubmit=e=>{
       e.preventDefault();
@@ -82,11 +102,12 @@ class Board{
     s+='<g class="strips"></g><g class="holes">';for(const r in ROWY)for(let c=1;c<=30;c++)s+=`<rect x="${PX(c)-3.6}" y="${ROWY[r]-3.6}" width="7.2" height="7.2" rx="1.6"/>`;
     s+='</g><g class="netg"></g><g class="partsg"></g><g class="probeg"></g><g class="vg"></g><g class="targets"></g><g class="ug"></g>';this.svg.innerHTML=s;
     this.g=Object.fromEntries(["strips","netg","partsg","probeg","vg","ug"].map(k=>[k,$("."+k,this.svg)]))}
-  bar(){const b=$(".lab-bar",this.node);b.innerHTML=`<button class="btn psw" type="button" data-a="pow"></button>
-    <div class="tg"><label><input type="checkbox" data-v="volt" ${this.view.volt?"checked":""}> Voltajes</label><label><input type="checkbox" data-v="flow" ${this.view.flow?"checked":""}> Corriente</label><label><input type="checkbox" data-v="strips" ${this.view.strips?"checked":""}> Contactos internos</label></div>
-    <span class="sp"></span><button class="btn q" type="button" data-a="undo" title="Deshacer (Ctrl+Z)">Deshacer</button><button class="btn q" type="button" data-a="redo">Rehacer</button><button class="btn q" type="button" data-a="clear">Vaciar</button>`;
+  bar(){const b=$(".lab-bar",this.node);const ck=(v,l)=>`<label><input type="checkbox" data-v="${v}" ${this.view[v]?"checked":""}> ${l}</label>`;
+    b.innerHTML=`<button class="btn psw" type="button" data-a="pow"></button><span class="sp"></span>
+    <button class="btn q" type="button" data-a="undo" title="Deshacer (Ctrl+Z)">Deshacer</button><button class="btn q" type="button" data-a="redo" title="Rehacer (Ctrl+Mayús+Z)">Rehacer</button><button class="btn q" type="button" data-a="clear">Vaciar</button>
+    <div class="tg" role="group" aria-label="Qué mostrar en la placa">${ck("volt","Voltajes")}${ck("flow","Corriente")}${ck("vals","Valores")}${ck("strips","Contactos internos")}</div>`;
     b.onclick=e=>{const a=e.target.closest("[data-a]")?.dataset.a;if(a==="pow"){this.m.supply.on=!this.m.supply.on;this.trip=false;this.changed()}if(a==="undo")this.undo();if(a==="redo")this.redo();if(a==="clear"){this.push();this.pick(null);this.historySteps.clear();this.m.parts=structuredClone(this.lab?.start||[]).map((p,i)=>({id:"s"+i,...p}));this.changed()}};
-    b.onchange=e=>{const v=e.target.dataset.v;if(v){this.view[v]=e.target.checked;this.paintStatic()}}}
+    b.onchange=e=>{const v=e.target.dataset.v;if(v){this.view[v]=e.target.checked;v==="vals"?this.paintParts():this.paintStatic()}}}
   palette(){const n=$(".pal",this.node);const icon=k=>{const P={wire:[["H3","H5"],"verde"],res:[["H1","H4"]],cap:[["H1","H3"]],ecap:[["H1","H3"]],led:[["H1","H3"]],dio:[["H1","H3"]]}[k];return P?`<svg viewBox="${P[1]?70:30} 243 ${k==="res"?80:60} 30">${drawPart({k,h:P[0],v:330,col:P[1]}).replace(/<text.*?<\/text>/g,"")}</svg>`:k==="btn"?'<svg viewBox="30 160 60 56">'+drawPart({k,h:["E1"]})+"</svg>":k==="pot"?'<svg viewBox="30 212 100 60">'+drawPart({k,h:["F1"]}).replace(/<text.*?<\/text>/g,"")+"</svg>":k==="npn"?'<svg viewBox="30 215 60 42">'+drawPart({k,h:["F1"]}).replace(/<text.*?<\/text>/g,"")+"</svg>":`<svg viewBox="28 ${152} ${k==="hc14"?144:84} 72">${drawPart({k,h:["F1"]}).replace(/<text class.*?<\/text>/g,"")}</svg>`};
     n.innerHTML=this.kinds.map(k=>`<button type="button" class="pk" data-k="${k}" aria-pressed="false" title="${KINDS[k].name}">${icon(k)}<span>${KINDS[k].name}</span></button>`).join("");
     n.onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;this.pick(this.tool?.k===b.dataset.k?null:b.dataset.k)}}
@@ -116,7 +137,7 @@ class Board{
     const up=e=>{const d=this.drag;this.drag=null;if(this.held){this.held.on=false;this.held=null;this.rebuild();this.paintParts()}
       if(!d)return;if(d.tool&&this.pend&&e.type==="pointerup"){const[x,y]=this.pt(e),h=near(x,y);if(h&&h!==d.from)this.clickHole(h)}
       if(d.moved){const p=d.part,n=p.h;p.h=d.h0;this.push();p.h=n;this.changed()}};
-    s.onpointerup=up;s.onpointercancel=up;s.onpointerleave=()=>{if(e.pointerType!=="touch")this.hov=null;this.paintNet();if(!this.pend)this.g.ug.innerHTML=""};
+    s.onpointerup=up;s.onpointercancel=up;s.onpointerleave=e=>{if(e.pointerType!=="touch")this.hov=null;this.paintNet();if(!this.pend)this.g.ug.innerHTML=""};
     s.onkeydown=e=>{const R=Object.keys(ROWY);let h=this.kc||"C5",r=R.indexOf(Proto.row(h)),c=Proto.col(h);const k=e.key;
       if(k==="Escape"){this.pick(null);return}if((k==="Delete"||k==="Backspace")&&this.sel){this.del();return}
       if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==="z"){e.preventDefault();e.shiftKey?this.redo():this.undo();return}
@@ -139,7 +160,7 @@ class Board{
   snapshot(){
     const m=this.meter,s=this.scope;
     return JSON.stringify({parts:this.m.parts,power:this.m.supply.on,history:[...this.historySteps],
-      meter:m&&{red:m.red,black:m.black,mode:m.mode},scope:s&&{a:s.a,b:s.b,tdiv:s.tdiv}});
+      meter:m&&{red:m.red,black:m.black,mode:m.mode},scope:s&&{a:s.a,b:s.b,tdiv:s.tdiv,vdiv:s.vdiv,ac:s.ac,trig:s.trig}});
   }
   restore(data){
     const state=JSON.parse(data);
@@ -182,24 +203,30 @@ class Board{
   diag(){const on=this.m.supply.on;if(this.trip)this.m.supply.on=true; /* tras un disparo, explicar la causa como si siguiera encendida */
     const s=new Motor.Sim(this.m.netlist()),dt=Math.max(this.dt,1e-5);for(let i=0;i<60;i++)s.step(dt);const L=this.m.supply.on?this.m.diagnose(s):[];this.m.supply.on=on;if(this.trip)L.unshift({sev:"bad",msg:"La fuente se protegió sola: detectó más de 1 A. Corregí la causa y volvé a encenderla."});
     if(this.fuse)L.unshift({sev:"bad",msg:"Se quemó el fusible del multímetro. En modo corriente el instrumento es casi un cable: nunca va en paralelo con la fuente. Movelo a una posición en serie."});
+    const mute=this.lab?.fault&&!this.done&&!this.hintN;
+    if(mute){const n=L.length;for(let i=n;i--;)if(L[i].sev!=="bad")L.splice(i,1);if(L.length<n)L.push({sev:"info",msg:"En las averías el asistente no revela la causa y los voltajes empiezan ocultos: medí con el instrumento, como en la mesa. Si te trabás, pedí la pista."})}
     this.bad=new Set(L.filter(x=>x.sev==="bad"&&x.p).map(x=>x.p.id));
     $(".diag",this.node).innerHTML=L.slice(0,4).map(x=>`<p class="${x.sev}">${esc(x.msg)}</p>`).join("")}
   frame(rdt){
     if(document.hidden||!this.sim)return;const S=this.sim,scale=this.speed,want=rdt*scale/this.dt,n=clamp(Math.round(want),1,S.nonlinear?220:1700);
     const every=Math.max(1,Math.floor(n/16)),sum={},isum=new Map;let c=0;const sc=this.scope;
     const an=sc?.a&&this.m.simName(sc.a),bn=sc?.b&&this.m.simName(sc.b);
+    const hz=this.meter?.mode==="Hz"&&this.meter.red&&this.meter.black?this.meter:null,hr=hz&&this.m.simName(hz.red),hb=hz&&this.m.simName(hz.black);
+    if(hz){hz.ts??=[];hz.vs??=[]}
     if(sc&&!sc.hold){
       sc.hasA=S.idx.has(an);sc.hasB=S.idx.has(bn);
     }
     for(let k=0;k<n;k++){S.step(this.dt);const sup=S.parts[0];if(sup.i>1){if((this.over+=this.dt)>.004){this.m.supply.on=false;this.trip=true;this.changed();return}}else this.over=0;
       if(sc&&!sc.hold){sc.ts.push(S.t);sc.va.push(sc.hasA?S.v(an):0);sc.vb.push(sc.hasB?S.v(bn):0)}
+      if(hz){hz.ts.push(S.t);hz.vs.push((S.idx.has(hr)?S.v(hr):0)-(S.idx.has(hb)?S.v(hb):0))}
       if(k%every===0){c++;for(let i=0;i<S.N;i++)sum[S.names[i]]=(sum[S.names[i]]||0)+S.x[i];for(const p of S.parts)if(p.part||p.src==="meter")isum.set(p,(isum.get(p)||0)+p.i)}}
+    if(hz&&hz.ts.length>16000){hz.ts.splice(0,6000);hz.vs.splice(0,6000)}
     for(const k in sum)this.vavg[k]=sum[k]/c;for(const k in this.vavg)if(!(k in sum))delete this.vavg[k];this.isum=isum;this.ic=c;
     this.fr=(this.fr||0)+1;if(this.fr%5===0)this.paintV();this.flow(rdt);this.meterTick(rdt);if(sc&&this.fr%2===0)this.scopeTick()}
   /* ---- pintado ---- */
   paintStatic(){this.g.strips.innerHTML=!this.view.strips?"":["T+","T-","B+","B-"].map(r=>`<rect x="32" y="${ROWY[r]-7}" width="596" height="14" rx="6"/>`).join("")+Array.from({length:30},(_,i)=>`<rect x="${PX(i+1)-7}" y="70" width="14" height="96" rx="6"/><rect x="${PX(i+1)-7}" y="210" width="14" height="96" rx="6"/>`).join("");this.paintV()}
   paintParts(){const ord=p=>p.k==="wire"?2:["hc14","opa","btn"].includes(p.k)?0:1;
-    this.g.partsg.innerHTML=[...this.m.parts].sort((a,b)=>ord(a)-ord(b)).map(p=>`<g data-part="${p.id}" class="pt ${p===this.sel?"sel":""} ${this.bad?.has(p.id)?"bad":""}">${drawPart(p)}${pinsOf(p).map(h=>`<circle cx="${pos(h)[0]}" cy="${pos(h)[1]}" r="8" fill="transparent"/>`).join("")}</g>`).join("");this.paintStatic();this.paintProbes();
+    this.g.partsg.innerHTML=[...this.m.parts].sort((a,b)=>ord(a)-ord(b)).map(p=>`<g data-part="${p.id}" class="pt ${p===this.sel?"sel":""} ${this.bad?.has(p.id)?"bad":""}">${drawPart(p,{vals:this.view.vals})}${pinsOf(p).map(h=>`<circle cx="${pos(h)[0]}" cy="${pos(h)[1]}" r="8" fill="transparent"/>`).join("")}</g>`).join("")+this.m.parts.filter(p=>this.bad?.has(p.id)).map(p=>{const P=pinsOf(p).map(pos),m=i=>P.reduce((s,q)=>s+q[i],0)/P.length;return`<g transform="translate(${m(0)} ${m(1)})"><circle class="alerta" r="${Math.max(20,Math.max(...P.map(q=>Math.abs(q[0]-m(0))))+12)}"/><g class="smoke"><circle r="6"/><circle r="8"/><circle r="5"/></g></g>`}).join("");this.paintStatic();this.paintProbes();
     this.flows=[...this.g.partsg.children].map(g=>({p:this.m.parts.find(q=>q.id===g.dataset.part),f:$(".flow",g),gl:$(".glow",g),o:0}))}
   paintNet(kb){const h=this.hov;if(!h){this.g.netg.innerHTML="";return}const n=this.m.nets(),z=n(strip(h));let s="";
     const all=["T+","T-","B+","B-"];for(let i=1;i<=30;i++)all.push("t"+i,"b"+i);
@@ -218,7 +245,7 @@ class Board{
   freeHole(L){const o=this.m.occupied();return L.find(h=>!o.has(h))||L[0]}
   openMeter(m){this.meter={mode:"V",red:this.freeHole(["A25","C25","J25"]),black:this.freeHole(["A28","C28","J28"]),ema:null,...m};this.side();this.probesChanged()}
   openScope(m){this.scope={a:this.freeHole(["A22","C22"]),b:null,tdiv:1e-3,ts:[],va:[],vb:[],...m};this.side();this.paintProbes()}
-  probesChanged(){if(!this.scope&&this.lsb&&Snd.is(this.lsb.owner))Snd.stop();this.m.meter=this.meter;this.fuse=false;if(this.meter){this.meter.ema=null;this.meter.value=NaN}if(this.scope){this.scope.ts=[];this.scope.va=[];this.scope.vb=[];this.scope.m=this.scope.second=null;this.scope.hold=false}this.rebuild();this.paintProbes();this.diag();this.paintParts();this.check();this.relisten();this.side(true)}
+  probesChanged(){if(!this.scope&&this.lsb&&Snd.is(this.lsb.owner))Snd.stop();this.m.meter=this.meter;this.fuse=false;if(this.meter){this.meter.ema=null;this.meter.value=NaN;this.meter.ts=[];this.meter.vs=[];this.meter.f=0}if(this.scope){this.scope.ts=[];this.scope.va=[];this.scope.vb=[];this.scope.m=this.scope.second=null;this.scope.hold=false}this.rebuild();this.paintProbes();this.diag();this.paintParts();this.check();this.relisten();this.side(true)}
   paintProbes(){const M=this.meter,S=this.scope,list=[];if(M){if(M.red)list.push(["red",M.red,"#d63b32","V"]);if(M.black)list.push(["black",M.black,"#17191d","COM"])}if(S){if(S.a)list.push(["a",S.a,CH[0],"CH1"]);if(S.b)list.push(["b",S.b,CH[1],"CH2"])}
     this.g.probeg.innerHTML=list.map(([k,h,c,t])=>{const[x,y]=pos(h);return`<g data-pr="${k}" class="probe"><path d="M${x} ${y}l10 -22" stroke="${c}" stroke-width="6" stroke-linecap="round"/><path d="M${x} ${y}l3 -7" stroke="#e9ecf1" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="4.5" fill="none" stroke="${c}" stroke-width="2"/><rect x="${x+4}" y="${y-39}" width="30" height="15" rx="4" fill="${c}"/><text x="${x+19}" y="${y-28}" text-anchor="middle" fill="${k==="a"||k==="b"?"#10161c":"#fff"}" font-size="11">${t}</text><rect x="${x-6}" y="${y-40}" width="42" height="46" fill="transparent"/></g>`}).join("")}
   reading(){const M=this.meter;if(!M||!M.red||!M.black)return{txt:"---",v:NaN};const a=this.m.simName(M.red),b=this.m.simName(M.black),V=n=>n==="gnd"?0:this.vavg[n]??0;
@@ -228,21 +255,26 @@ class Board{
       return{v:V(a)-V(b),u:"V"};
     }
     if(M.mode==="A"){if(this.fuse)return{txt:"FUSIBLE",v:NaN};const s=this.sim.parts.find(p=>p.src==="meter");return{v:s?(this.isum?.get(s)||0)/(this.ic||1):0,u:"A"}}
+    if(M.mode==="Hz"){if(!M.f||this.fr%10===0){const q=Motor.measure(M.ts||[],M.vs||[]);M.f=q.pp>.1?q.f:0}return M.f?{v:M.f,u:"Hz"}:{txt:"SIN SEÑAL",v:NaN}}
     if(this.m.supply.on)return{txt:"APAGÁ LA FUENTE",v:NaN};
     const r=Motor.ohms(this.nl,a,b);if(M.mode==="C")return{txt:r<30?"PITA "+fmt(r,"Ω"):"SIN PITIDO",v:r,u:"Ω"};return{v:r,u:"Ω"}}
   meterTick(dt){const M=this.meter,d=$(".dmm-d",this.node);if(!M||!d)return;const r=this.reading();
     if(M.mode==="A"&&Math.abs(r.v)>.5&&!this.fuse){this.fuse=true;const f=true;this.m.meter=null;this.rebuild();this.fuse=f;this.diag()}
-    if(isFinite(r.v)&&!r.txt){M.ema=M.ema===null||!isFinite(M.ema)?r.v:M.ema+(r.v-M.ema)*Math.min(1,dt*7)}else M.ema=r.v;M.value=M.ema;
+    if(M.mode==="Hz")M.ema=r.v;else if(isFinite(r.v)&&!r.txt){M.ema=M.ema===null||!isFinite(M.ema)?r.v:M.ema+(r.v-M.ema)*Math.min(1,dt*7)}else M.ema=r.v;M.value=M.ema;
     if(this.fr%6===0){d.textContent=r.txt||(r.v===Infinity?"OL":Math.abs(M.ema)<(r.u==="V"?5e-4:5e-7)?"0 "+r.u:fmt(M.ema,r.u));if(M.mode==="C"&&this.lastBeep!==(r.txt||"").startsWith("PITA")){this.lastBeep=(r.txt||"").startsWith("PITA")}}
     if(this.fr%15===0&&!this.done)this.check()}
   scopeTick(){const S=this.scope,cv=$(".sc",this.node);if(!cv)return;const span=S.tdiv*10,T=S.ts,keep=span*2.4;let c=0;while(T.length-c>4&&T[T.length-1]-T[c]>keep)c++;if(c>200){T.splice(0,c);S.va.splice(0,c);S.vb.splice(0,c)}
     if(T.length<3){screen(cv,{t0:0,t1:span,traces:[]});return}
     const end=T[T.length-1];let t0=end-span;const m=this.fr%10===0||!S.m?(S.m=Motor.measure(T,S.va)):S.m;
-    if(m.pp>.05){const mid=(m.min+m.max)/2;for(let i=T.length-1;i>1;i--)if(T[i]<=end-span&&S.va[i-1]<mid&&S.va[i]>=mid){t0=T[i];break}}
+    const oa=S.ac&&m.avg||0,lvl=S.trig==null?(m.min+m.max)/2:S.trig+oa;S.locked=false;
+    if(m.pp>.05)for(let i=T.length-1;i>1;i--)if(T[i]<=end-span&&S.va[i-1]<lvl&&S.va[i]>=lvl){t0=T[i];S.locked=true;break}
     if(S.hasB&&(this.fr%10===0||!S.second))S.second=Motor.measure(T,S.vb);
     const m2=S.hasB?S.second:null;
-    const mn=Math.min(0,m.min,m2?.min??0),mx=Math.max(3.3,m.max,m2?.max??0);screen(cv,{t0,t1:t0+span,xl0:"0",xl1:fmt(span,"s"),lo:mn-.3,hi:mx+.3,ticks:[0,1.65,3.3],traces:[...(S.hasA?[{ts:T,vs:S.va,name:"CH1 "+S.a,color:CH[0]}]:[]),...(S.hasB?[{ts:T,vs:S.vb,name:"CH2 "+S.b,color:CH[1]}]:[])]});
-    if(this.fr%10===0){const o=$(".sco",this.node);if(o)o.innerHTML=(!S.hasA?"<p class='note'>CH1 sin señal. Apoyá la punta en un nodo conectado.</p>":"")+(S.b&&!S.hasB?"<p class='note'>CH2 sin conectar.</p>":"")+stats([...(S.hasA?[["Frecuencia CH1",m.f?fmt(m.f,"Hz"):"—"],["Pico a pico",fmt(m.pp<.005?0:m.pp,"V")],["Promedio",fmt(Math.abs(m.avg)<.005?0:m.avg,"V")]]:[]),...(m2?[["CH2 · mínimo",fmt(m2.min,"V")],["CH2 · máximo",fmt(m2.max,"V")],["CH2 · pico a pico",fmt(m2.pp,"V")]]:[])]);this.check()}}
+    const ob=S.ac&&m2?.avg||0,mn=Math.min(0,m.min-oa,m2?m2.min-ob:0),mx=Math.max(S.ac?0:3.3,m.max-oa,m2?m2.max-ob:0);
+    let lo=mn-.3,hi=mx+.3,ticks=S.ac?[-1.65,0,1.65]:[0,1.65,3.3];
+    if(S.vdiv){lo=(S.ac?-4:-2)*S.vdiv;hi=lo+8*S.vdiv;ticks=Array.from({length:9},(_,i)=>lo+i*S.vdiv)}
+    screen(cv,{t0,t1:t0+span,xl0:"0",xl1:fmt(span,"s"),lo,hi,ticks,every:S.vdiv?2:1,marks:S.trig==null?[]:[{v:S.trig,l:S.locked?"disparo":"sin disparo: la señal no cruza este nivel"}],traces:[...(S.hasA?[{ts:T,vs:S.va,off:oa,name:"CH1 "+S.a,color:CH[0]}]:[]),...(S.hasB?[{ts:T,vs:S.vb,off:ob,name:"CH2 "+S.b,color:CH[1]}]:[])]});
+    if(this.fr%10===0){const o=$(".sco",this.node);if(o)o.innerHTML=(!S.hasA?"<p class='note'>CH1 sin señal. Apoyá la punta en un nodo conectado.</p>":"")+(S.b&&!S.hasB?"<p class='note'>CH2 sin conectar.</p>":"")+stats([...(S.hasA?[["Frecuencia CH1",m.f?fmt(m.f,"Hz"):"—"],["Pico a pico",fmt(m.pp<.005?0:m.pp,"V")],["Promedio",fmt(Math.abs(m.avg)<.005?0:m.avg,"V")],...(m.f?[["Ciclo de trabajo",Math.round(m.duty*100)+" %"]]:[])]:[]),...(m2?[["CH2 · mínimo",fmt(m2.min,"V")],["CH2 · máximo",fmt(m2.max,"V")],["CH2 · pico a pico",fmt(m2.pp,"V")]]:[])]);this.check()}}
   relisten(){if(this.lsb&&Snd.is(this.lsb.owner)){clearTimeout(this.rl);this.rl=setTimeout(()=>{if(this.node.isConnected&&this.scope&&this.lsb&&Snd.is(this.lsb.owner))Snd.play(this.lsb.owner,(c,o)=>this.sound(c,o))},180)}}
   sound(ctx,out){const L=this.scope?.[this.channel]&&nodeToLoop(this.m.netlist(),this.m.simName(this.scope[this.channel]));if(!L){toast("El canal no ve ninguna oscilación audible. Conectá la punta a un nodo que varíe.");return false}return playLoop(ctx,out,L)}
 
@@ -255,12 +287,13 @@ class Board{
     const arm=x=>{x.addEventListener("click",e=>{const b=e.target.closest("[data-arm]");if(!b)return;this.pick(null);this.arm=[b.dataset.arm[0],b.dataset.arm.slice(1)];this.stat("Tocá el agujero donde apoyar la punta. También podés arrastrarla directamente.");this.svg.scrollIntoView({block:"nearest",behavior:"smooth"})})};
     if(this.meter){const m=el(`<section class="dmm"><header><b>Multímetro</b><button class="cl" type="button" aria-label="Guardar multímetro">${ICON.x}</button></header><div class="dmm-d" role="status" aria-live="off">---</div></section>`);
       m.append(seg(Object.entries(MODES),this.meter.mode,k=>{this.meter.mode=k;this.probesChanged()},"Modo del multímetro"),el(`<div class="row">${hb("m","red","Roja")}${hb("m","black","Negra (COM)")}</div>`));
-      if(this.meter.mode==="A")m.append(el('<p class="tip">En modo corriente el multímetro es casi un cable (0,5 Ω). Abrí el camino y poné una punta a cada lado del corte.</p>'));if(["Ω","C"].includes(this.meter.mode))m.append(el('<p class="tip">Aplica su propia tensión de prueba: medí con la fuente apagada.</p>'));
+      if(this.meter.mode==="A")m.append(el('<p class="tip">En modo corriente el multímetro es casi un cable (0,5 Ω). Abrí el camino y poné una punta a cada lado del corte.</p>'));if(this.meter.mode==="Hz")m.append(el('<p class="tip">Cuenta los ciclos por segundo entre las dos puntas. Muchos multímetros lo traen, marcado Hz. Conectalo en paralelo, como para medir voltaje.</p>'));if(["Ω","C"].includes(this.meter.mode))m.append(el('<p class="tip">Aplica su propia tensión de prueba: medí con la fuente apagada.</p>'));
       $(".cl",m).onclick=()=>{this.arm=null;this.meter=null;this.probesChanged()};arm(m);n.append(m)}
-    if(this.scope){const s=el(`<section class="osc"><header><b>Osciloscopio</b><button class="cl" type="button" aria-label="Guardar osciloscopio">${ICON.x}</button></header><canvas class="screen sc" style="height:200px" role="img" aria-label="Pantalla del osciloscopio"></canvas><div class="sco"></div><div class="row">${hb("s","a","CH1")}${hb("s","b","CH2")}</div><div class="row"><label>Tiempo/div <select>${[5e-5,1e-4,2e-4,5e-4,1e-3,2e-3,5e-3,1e-2,1e-1,5e-1].map(v=>`<option value="${v}" ${v===this.scope.tdiv?"selected":""}>${fmt(v,"s")}</option>`).join("")}</select></label><button class="btn hold" type="button">${this.scope.hold?"Reanudar":"Congelar"}</button></div></section>`);
+    if(this.scope){const s=el(`<section class="osc"><header><b>Osciloscopio</b><button class="cl" type="button" aria-label="Guardar osciloscopio">${ICON.x}</button></header><canvas class="screen sc" style="height:200px" role="img" aria-label="Pantalla del osciloscopio"></canvas><div class="sco"></div><div class="row">${hb("s","a","CH1")}${hb("s","b","CH2")}</div><div class="row"><label>Tiempo/div <select>${[5e-5,1e-4,2e-4,5e-4,1e-3,2e-3,5e-3,1e-2,1e-1,5e-1].map(v=>`<option value="${v}" ${v===this.scope.tdiv?"selected":""}>${fmt(v,"s")}</option>`).join("")}</select></label><label>Voltios/div <select data-s="vdiv">${[0,.2,.5,1,2].map(v=>`<option value="${v}" ${v===(this.scope.vdiv||0)?"selected":""}>${v?fmt(v,"V"):"Automático"}</option>`).join("")}</select></label><label>Acoplamiento <select data-s="ac"><option value="">CC</option><option value="1" ${this.scope.ac?"selected":""}>CA (sin continua)</option></select></label><label>Disparo <select data-s="trig"><option value="">Automático</option>${[-1,-.5,0,.5,1,1.5,2,2.5,3,4].map(v=>`<option value="${v}" ${v===this.scope.trig?"selected":""}>${v.toLocaleString("es")} V</option>`).join("")}</select></label></div><div class="row"><button class="btn hold" type="button">${this.scope.hold?"Reanudar":"Congelar"}</button></div></section>`);
+      s.addEventListener("change",e=>{const k=e.target.dataset.s;if(k)this.scope[k]=k==="ac"?!!e.target.value:e.target.value===""?null:+e.target.value});
       this.channel=this.scope.b&&this.channel==="b"?"b":"a";
       if(this.scope.b)s.append(seg([["a","Oír CH1"],["b","Oír CH2"]],this.channel,k=>{this.channel=k;this.relisten()},"Canal de audio"));
-      this.lsb=listenBtn("Escuchar",(c,o)=>this.sound(c,o),this.lsb?.owner||{});$$(".row",s)[1].append(this.lsb);
+      this.lsb=listenBtn("Escuchar",(c,o)=>this.sound(c,o),this.lsb?.owner||{});$(".hold",s).before(this.lsb);
       $("select",s).onchange=e=>{this.scope.tdiv=+e.target.value;this.probesChanged()};$(".hold",s).onclick=e=>{this.scope.hold=!this.scope.hold;e.target.textContent=this.scope.hold?"Reanudar":"Congelar"};
       $(".cl",s).onclick=()=>{if(this.lsb&&Snd.is(this.lsb.owner))Snd.stop();this.arm=null;this.scope=null;this.paintProbes();this.side()};arm(s);n.append(s)}
     if(ins.textContent.trim())n.append(ins);
@@ -291,9 +324,9 @@ class Board{
       const [x,y]=pos(h);
       return `<circle cx="${x}" cy="${y}" r="8"/>`;
     }).join("");
-    this.gn.innerHTML=`<header><b>${esc(L.title)}</b><span>${Math.min(i+(s?1:0),S.length)} de ${S.length}</span></header><ol class="gs">${S.map((x,k)=>k<i?`<li class="ok">${ICON.ok}<span>${x.t}</span></li>`:k===i?`<li class="now"><span>${x.t}</span>${x.why?`<small>${x.why}</small>`:""}</li>`:"").join("")}</ol>${!s?`<p class="good">${L.end||"Montaje terminado y funcionando."}</p>`:""}${s&&this.hintN?`<p class="hint">${s.hint||"Revisá a qué nodo pertenece cada pata con “Contactos internos”."}${targets.length?`<br><b>Ejemplo en la placa</b> · ${targets.join(" · ")}<br>Los aros indican una opción. Si usaste otras columnas, seguí los nodos de tu circuito.`:""}</p>`:""}<div class="row">${s?`<button class="btn" data-g="hint" type="button">${this.hintN?"Ocultar pista":"Ver pista"}</button><button class="btn q" data-g="sol" type="button">Resolver este paso</button>`:""}<button class="btn q" data-g="reset" type="button">Empezar de nuevo</button></div>${fin&&L.tries?`<div class="tries"><b>Ahora rompelo</b>${L.tries.map((t,k)=>`<details><summary>${t.q}</summary><p>${t.a}</p>${t.do?`<button class="btn q" data-t="${k}" type="button">Aplicar en la placa</button>`:""}</details>`).join("")}</div>`:""}`;
+    this.gn.innerHTML=`<header><b>${esc(L.title)}</b><span>${Math.min(i+(s?1:0),S.length)} de ${S.length}</span></header><progress max="${S.length}" value="${i}" aria-label="Pasos resueltos"></progress><ol class="gs">${s?`<li class="now"><span>${s.t}</span>${s.why?`<small>${s.why}</small>`:""}</li>`:""}</ol>${!s?`<p class="good">${L.end||"Montaje terminado y funcionando."}</p>`:""}${s&&this.hintN?`<p class="hint">${s.hint||"Revisá a qué nodo pertenece cada pata con “Contactos internos”."}${targets.length?`<br><b>Ejemplo en la placa</b> · ${targets.join(" · ")}<br>Los aros indican una opción. Si usaste otras columnas, seguí los nodos de tu circuito.`:""}</p>`:""}<div class="row">${s?`<button class="btn" data-g="hint" type="button">${this.hintN?"Ocultar pista":"Ver pista"}</button><button class="btn q" data-g="sol" type="button">Resolver este paso</button>`:""}<button class="btn q" data-g="reset" type="button">Empezar de nuevo</button></div>${i?`<details class="hechos"><summary>${i} ${i===1?"paso hecho":"pasos hechos"}</summary><ol class="gs">${S.slice(0,i).map(x=>`<li class="ok">${ICON.ok}<span>${x.t}</span></li>`).join("")}</ol></details>`:""}${fin&&L.tries?`<div class="tries"><b>Ahora rompelo</b>${L.tries.map((t,k)=>`<details><summary>${t.q}</summary><p>${t.a}</p>${t.do?`<button class="btn q" data-t="${k}" type="button">Aplicar en la placa</button>`:""}</details>`).join("")}</div>`:""}`;
     this.gn.onclick=e=>{const g=e.target.closest("[data-g]")?.dataset.g,t=e.target.closest("[data-t]")?.dataset.t;
-      if(g==="hint"){this.hintN=!this.hintN;this.guide();const h=this.markedHoles(s)[0];if(h&&this.hintN)this.center(h)}if(g==="sol")this.solve();if(g==="reset"){this.push();this.m.parts=structuredClone(L.start||[]).map((p,i)=>({id:"s"+i,...p}));this.m.supply.on=true;this.done=this.trip=this.fuse=false;this.historySteps.clear();this.g0=undefined;
+      if(g==="hint"){this.hintN=!this.hintN;this.guide();if(L.fault)this.diag();const h=this.markedHoles(s)[0];if(h&&this.hintN)this.center(h)}if(g==="sol")this.solve();if(g==="reset"){this.push();this.m.parts=structuredClone(L.start||[]).map((p,i)=>({id:"s"+i,...p}));this.m.supply.on=true;this.done=this.trip=this.fuse=false;this.historySteps.clear();this.g0=undefined;
         this.pick(null);
         this.meter=L.meter?{mode:"V",red:"A25",black:"A28",ema:null,...L.meter}:null;
         this.scope=L.scope?{a:"A22",b:null,ts:[],va:[],vb:[],tdiv:1e-3,...L.scope}:null;

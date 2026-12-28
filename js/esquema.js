@@ -15,6 +15,7 @@
      ["T",x,y,"texto",{a}]
    ========================================================================== */
 const U=24;
+const ENAME={R:"Resistencia",C:"Condensador",LED:"LED",D:"Diodo",V:"Fuente",W:"Cable",SW:"Interruptor",POT:"Potenciómetro",INV:"Inversor Schmitt",NPN:"Transistor NPN",OPA:"Operacional"};
 class Esquema{
   /* Un terminal que cae en medio de un cable lo parte en dos: así queda unido eléctricamente */
   static split(d){const pts=[];for(const e of d.els){const t=e[0];if(t==="T")continue;if(typeof e[3]==="number"&&typeof e[4]==="number"){pts.push([e[1],e[2]],[e[3],e[4]]);if(t==="POT"){const x=(e[1]+e[3])/2,y=(e[2]+e[4])/2;pts.push(e[1]===e[3]?[x+2,y]:[x,y+2])}}
@@ -71,10 +72,10 @@ class Esquema{
       base+=`<g data-p="${k}">${this.shape(it)}</g>`;
       const two=e.length>4&&typeof e[3]==="number"&&typeof e[4]==="number";
       if(two){const mx=(e[1]+e[3])/2*U,my=(e[2]+e[4])/2*U,vert=e[1]===e[3],d=`M${e[1]*U} ${e[2]*U}L${e[3]*U} ${e[4]*U}`;
-        dots+=`<path data-d="${k}" class="dt" d="${d}"/>`;hit+=`<path data-h="${k}" class="hi" d="${d}"/>`;
+        dots+=`<path data-d="${k}" class="dt" d="${d}"/>`;hit+=`<path data-h="${k}" class="hi" tabindex="0" role="button" aria-label="${ENAME[t]}${o.l?" "+esc(o.l):""}" d="${d}"/>`;
         if(o.l!=="")lab+=`<text data-l="${k}" x="${vert?mx+(o.ls==="l"?-24:t==="POT"?-16:t==="LED"?34:22):mx}" y="${vert?my+(t==="POT"?-14:5):my-22}" text-anchor="${vert?(o.ls==="l"||t==="POT"?"end":"start"):"middle"}" class="lb"></text>`;
         if(t==="POT")dots+=`<path data-d2="${k}" class="dt" d="${vert?`M${mx+2*U} ${my}H${mx+8}`:`M${mx} ${my+2*U}V${my+8}`}"/>`}
-      else{hit+=`<circle data-h="${k}" class="hi" cx="${e[1]*U}" cy="${e[2]*U}" r="26"/>`;if(o.l)lab+=`<text x="${e[1]*U+(t==="NPN"?26:0)}" y="${e[2]*U+(t==="NPN"?5:-32)}" text-anchor="${t==="NPN"?"start":"middle"}" class="lb">${o.l}</text>`;
+      else{hit+=`<circle data-h="${k}" class="hi" tabindex="0" role="button" aria-label="${ENAME[t]}" cx="${e[1]*U}" cy="${e[2]*U}" r="26"/>`;if(o.l)lab+=`<text x="${e[1]*U+(t==="NPN"?26:0)}" y="${e[2]*U+(t==="NPN"?5:-32)}" text-anchor="${t==="NPN"?"start":"middle"}" class="lb">${o.l}</text>`;
         if(t==="NPN"){const x=e[1]*U,y=e[2]*U;dots+=`<path data-d="${k}" class="dt" d="M${x} ${y-48}V${y-18}L${x-16} ${y-6}"/><path data-de="${k}" class="dt" d="M${x-16} ${y+6}L${x} ${y+18}V${y+48}"/><path data-db="${k}" class="dt" d="M${x-48} ${y}H${x-16}"/>`}
         if(t==="INV"){const x=e[1]*U,y=e[2]*U;dots+=`<path data-d="${k}" class="dt" d="M${x+30} ${y}H${x+48}"/>`}if(t==="OPA"){const x=e[1]*U,y=e[2]*U;dots+=`<path data-d="${k}" class="dt" d="M${x+42} ${y}H${x+72}"/>`}}
     });
@@ -88,6 +89,7 @@ class Esquema{
     this.W=$$("[data-w]",s);this.Dt=$$(".dt",s);this.J=$$("[data-j]",s);this.Tg=$$(".tag",s);this.svg=s;
     s.addEventListener("click",ev=>{const h=ev.target.closest("[data-h]");if(!h)return;const it=this.items[h.dataset.h];
       if(it.t==="SW"){it.p.on=!it.p.on;this.sim.touch();this.paint(0)}this.sel=it;$$(".sel",s).forEach(x=>x.classList.remove("sel"));($(`[data-p="${h.dataset.h}"]`,s)||$(`[data-w="${h.dataset.h}"]`,s))?.classList.add("sel");this.read()});
+    s.addEventListener("keydown",ev=>{if((ev.key==="Enter"||ev.key===" ")&&ev.target.closest("[data-h]")){ev.preventDefault();ev.target.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
     if(D.scope){this.cv=el(`<canvas class="screen" style="height:${D.sh||190}px" role="img" aria-label="Osciloscopio del esquema"></canvas>`);this.node.insertBefore(this.cv,$(".outs",this.node))}
     const ctl=el('<div class="ctl"></div>');(D.sl||[]).forEach(o=>{const p=this.p(o.id);ctl.append(slider({...o,v:o.v??p[o.p]},v=>{o.id2&&(this.p(o.id2)[o.p]=v);this.set(o.id,o.p,v);this.relisten()}))});
     const row=el('<div class="row"></div>');
@@ -96,11 +98,14 @@ class Esquema{
     if(D.speeds)row.append(seg(D.speeds.map(([v,l])=>[String(v),l]),String(this.speed),v=>{this.speed=+v;this.hist.forEach(h=>h.length=0);this.ht.length=0;this.dt=D.dt||Math.min(Motor.pickDt(this.parts),this.speed/60/4);this.sim.touch()},"Velocidad de la simulación"));
     if(ctl.children.length)this.node.append(ctl);if(row.children.length)this.node.append(row);
     if(D.warm)this.sim.run(D.warm,this.dt);
+    // La pantalla arranca llena: no hay que esperar a que la señal la recorra
+    if(D.scope&&this.parts.some(p=>p.fn||p.type==="INV")){const n=Math.min(12000,Math.round((D.span||.01)*1.05/this.dt)),k=Math.max(1,Math.floor(n/500));for(let i=0;i<n;i++){this.sim.step(this.dt);if(i%k===0)this.record()}}
     Loop.add(this.node,dt=>this.frame(dt));requestAnimationFrame(()=>this.paint(0))}
   relisten(){if(this.lst&&Snd.is(this.lst[2])){clearTimeout(this.rl);this.rl=setTimeout(()=>{if(!Snd.is(this.lst[2]))return;const[x,y,o]=this.lst;Snd.play(o,(c,out)=>{const L=nodeToLoop(this.parts,this.key(x,y));return L?playLoop(c,out,L):{}})},120)}}
+  record(){this.ht.push(this.sim.t);this.d.scope.forEach((q,j)=>this.hist[j].push(this.sim.v(this.key(q[0],q[1]))))}
   frame(rdt){
     if(document.hidden)return;let n=clamp(Math.round(rdt*this.speed/this.dt),1,this.sim.nonlinear?260:900);const S=this.d.scope;
-    for(let k=0;k<n;k++){this.sim.step(this.dt);if(S&&(k%Math.max(1,Math.floor(n/30))===0)){this.ht.push(this.sim.t);S.forEach((q,j)=>this.hist[j].push(this.sim.v(this.key(q[0],q[1]))))}}
+    for(let k=0;k<n;k++){this.sim.step(this.dt);if(S&&(k%Math.max(1,Math.floor(n/30))===0))this.record()}
     if(S){const span=this.d.span||.01,cut=this.sim.t-span*1.05;let c=0;while(this.ht[c]<cut)c++;if(c){this.ht.splice(0,c);this.hist.forEach(h=>h.splice(0,c))}
       screen(this.cv,{t0:this.sim.t-span,t1:this.sim.t,live:1,lo:this.d.lo??-.2,hi:this.d.hi??3.5,ticks:this.d.ticks,marks:this.d.marks,traces:S.map((q,j)=>({ts:this.ht,vs:this.hist[j],name:q[2],color:q[3]}))})}
     this.paint(rdt)}
@@ -119,7 +124,7 @@ class Esquema{
     this.Tg.forEach((g,i)=>{const[x,y]=this.d.tags[i],v=V(x,y),t=$("text",g);t.textContent=(Math.abs(v)<.005?0:v).toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2}).replace("-","−")+" V";$("rect",g).style.fill=vcol(v,lo,hi)});
     if(this.sel)this.read();
     this.tk=(this.tk||0)+1;if(this.d.out&&this.tk%6===1){const h=stats(this.d.out(this));if(h!==this.lo)$(".outs",this.node).innerHTML=this.lo=h}}
-  read(){const it=this.sel,p=it.p,r=$(".readout",this.node);if(!p)return;const N={R:"Resistencia",C:"Condensador",LED:"LED",D:"Diodo",V:"Fuente",W:"Cable",SW:"Interruptor",POT:"Potenciómetro",INV:"Inversor Schmitt",NPN:"Transistor NPN",OPA:"Operacional"};
+  read(){const it=this.sel,p=it.p,r=$(".readout",this.node);if(!p)return;const N=ENAME;
     const f=(v,u)=>Math.abs(v)<1e-7?"0 "+u:fmt(v,u);
     if(it.t==="W")r.innerHTML=`<b>Cable</b>: todo él está a ${f(this.sim.v(p.n[0]),"V")} respecto de GND y lo atraviesan ${f(Math.abs(p.i),"A")}.`;
     else if(it.t==="INV")r.innerHTML=`<b>Inversor</b>: entrada ${f(this.sim.v(p.n[0]),"V")}, salida ${f(this.sim.v(p.n[1]),"V")} (${p.st?"alta":"baja"}), entrega ${f(p.i,"A")}.`;

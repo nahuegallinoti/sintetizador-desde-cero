@@ -33,6 +33,19 @@ void loop() {
   Serial.println("vivo");
   delay(1000);                   // bloquea 1 s: aceptable solo en una prueba
 }`,"`delay` detiene todo. En el instrumento vas a usar `millis()` para saber cuánto pasó sin frenar la lectura de las teclas."),
+T("Del código a la placa",`El camino más corto es el **IDE de Arduino 2**:
+
+1. En el gestor de placas, instalá **esp32** de Espressif Systems.
+2. Placa: **ESP32S3 Dev Module**.
+3. Para un N16R8: *Flash Size* **16MB** y *PSRAM* **OPI PSRAM**. Con “QSPI” la memoria extra no aparece.
+4. *USB CDC On Boot*: **Enabled** si conectás el cable al USB nativo, **Disabled** si usás el conector marcado UART o COM. Si está mal, el programa corre pero no ves nada en el monitor serie.
+5. Elegí el puerto y tocá Subir.
+
+**Si no carga**: mantené apretado **BOOT**, tocá **RESET** y soltá BOOT. La placa queda esperando un programa. Después de subirlo, un toque a RESET.
+
+Si no aparece ningún puerto, probá otro cable antes que nada: muchos USB-C solo cargan y no llevan datos.
+
+PlatformIO, dentro de VS Code, hace lo mismo y te va a resultar más familiar: dependencias en un archivo y proyecto versionable.`),
 P("¿Por qué no hacer todo en la Raspberry Pi?","La Raspberry Pi 4 es mucho más potente. ¿Para qué sumar un ESP32?","Por dos razones. La Pi 4 **no tiene entradas analógicas**: no puede leer un potenciómetro sin un chip adicional. Y Linux reparte el tiempo entre muchos procesos, así que no garantiza cuándo va a mirar un pin. En el ESP32 podés programar el muestreo con un temporizador y medir su regularidad. También hay interrupciones y tareas que compiten por tiempo de CPU."),
 Y(0,`El ESP32-S3 será el **sistema nervioso**: lee el panel, limpia las señales y manda eventos. La Raspberry Pi será el cerebro musical.`)],
 ev:[O("¿Qué son los 8 MB de la denominación R8?",["PSRAM, memoria de trabajo externa al procesador","Espacio para el programa","Velocidad en megahercios"],0,"El programa va en los 16 MB de flash."),O("¿A qué voltaje trabajan los pines del ESP32-S3?",["3,3 V","5 V","12 V"],0,"No toleran 5 V.")]};
@@ -57,6 +70,11 @@ T("Límites eléctricos",`- Entrada: entre **0 y 3,3 V**. Con 5 V se daña, quiz
 - Nunca unas dos salidas.
 - Antes de conectar algo que venga de otro circuito, medilo.`),
 P("Quedarte sin pines","Dieciséis botones, dieciséis LED y ocho perillas son 40 pines. No alcanzan. ¿Cómo se hace?","Multiplicando. Una **matriz** de 4 × 4 lee 16 botones con 8 pines. Un **74HC165** lee 8 botones con 3 pines y se encadena. Un **CD74HC4067** conecta 16 perillas a un solo ADC. Para LED, los **WS2812** se manejan todos con un cable de datos (atención: esperan 5 V)."),
+I("matriz","Dieciséis teclas, ocho pines",`En una [[matriz de teclas|matriz]] las teclas se cruzan: cada una une una **fila** con una **columna**. El firmware pone una fila en bajo, lee las cuatro columnas y pasa a la siguiente, cientos de veces por segundo.
+
+El problema aparece con tres teclas en las esquinas de un rectángulo: la corriente encuentra un camino de vuelta y se lee una cuarta que nadie tocó. Es una **tecla fantasma**, y en un instrumento es una nota falsa en cada acorde.
+
+La solución cuesta centavos: un diodo 1N4148 en serie con cada tecla.`),
 Y(0,`Conviene hacer hoy una planilla de asignación de pines: función, GPIO, dirección y nivel al arrancar. Te va a guiar el esquema en KiCad.`)],
 ev:[O("¿Por qué evitar GPIO0 para un botón del panel?",["Si está en bajo al encender, la placa entra en modo de carga","No funciona como entrada","Es una salida de 5 V"],0,"Es un pin de arranque, conectado al botón BOOT."),O("Un sensor entrega 5 V en su salida digital. ¿Cómo lo conectás?",["Con un divisor o un adaptador de nivel","Directo","Con un condensador en serie"],0,"Hay que llevarlo a 3,3 V.")]};
 
@@ -192,6 +210,30 @@ if (fabsf(x - enviado) > 0.004f) {
   Serial.printf("CC 74 %d\\n", (int)roundf(x * 127));
 }`),
 Q("Con mapeo lineal de 100 a 6400 Hz, ¿dónde queda 800 Hz, que musicalmente es el centro?",["Cerca del 11 % del giro","En el 50 %","En el 80 %"],0,"(800 − 100) ÷ 6300 = 0,11. Las tres octavas graves quedan apretadas en un rincón."),
+I("encoder","La perilla que gira sin fin",`Un **[[codificador rotativo]]** no tiene tope ni entrega un voltaje. Adentro hay dos contactos, A y B, que se abren y cierran un poco **desfasados** al girar.
+
+El orden dice el sentido: hacia la derecha A cambia antes que B; hacia la izquierda, al revés. Contando los cambios sabés cuánto giró.
+
+La ventaja: el valor lo guarda el software. Cambiás de sonido y la perilla nunca queda “en otra posición”. La desventaja: usa dos pines digitales y hay que leerla seguido para no perder pasos.`),
+C("Leerlo sin perder pasos","Cada lectura combina el estado anterior y el nuevo en un número de 4 bits. Una tabla dice si ese cambio suma, resta o es un rebote.",`
+const int A = 5, B = 6;
+//  de A B anterior  ->  a A B nuevo
+const int8_t PASO[16] = { 0,-1, 1, 0,   1, 0, 0,-1,
+                         -1, 0, 0, 1,   0, 1,-1, 0 };
+uint8_t estado = 3;          // los dos contactos abiertos (pull-up)
+int cuartos = 0, valor = 64;
+
+void setup() {
+  pinMode(A, INPUT_PULLUP);
+  pinMode(B, INPUT_PULLUP);
+}
+
+void loop() {                // llamar al menos una vez por milisegundo
+  estado = ((estado << 2) | (digitalRead(A) << 1) | digitalRead(B)) & 15;
+  cuartos += PASO[estado];
+  if (cuartos >=  4) { valor = min(127, valor + 1); cuartos = 0; }
+  if (cuartos <= -4) { valor = max(0,   valor - 1); cuartos = 0; }
+}`,"Los cambios imposibles, como saltar de 00 a 11, valen 0: la tabla ya hace de antirrebote. Casi todos los codificadores avanzan cuatro cuartos por cada “clic”; si el tuyo cuenta de a dos, cambiá el 4 por un 2."),
 Y(0,`Una función de mapeo por perilla: exponencial para frecuencias y tiempos, lineal para niveles y mezcla.`)],
 ev:[O("¿Qué pata del potenciómetro va al pin del ESP32?",["El cursor","La 1","La 3"],0,"Es la que tiene el voltaje variable."),O("¿Para qué sirve la zona muerta?",["Para no enviar mensajes por ruido","Para proteger el pin","Para aumentar la resolución"],0,"Filtra cambios insignificantes.")]};
 
@@ -248,10 +290,14 @@ I("uart","Un carácter, bit por bit",`No hay cable de reloj. Los dos lados acuer
 
 Desajustá la velocidad del receptor: los puntos blancos, los momentos en que lee, se van corriendo hasta caer en el bit equivocado.`),
 Q("Un receptor desviado un 9 % falla y uno con un 4 % quizá no. ¿Por qué hay margen?",["Lee en la mitad de cada bit y se resincroniza en cada carácter","Corrige los errores solo","El voltaje compensa"],0,"El error se acumula durante diez bits y tiene que ser menor a medio bit: el límite teórico ronda el 5 %."),
-T("Los otros buses",`- **[[I²C]]**: dos cables (SDA y SCL) compartidos por muchos dispositivos, cada uno con dirección. Pantallas y sensores. Necesita pull-ups.
-- **[[SPI]]**: rápido, con un cable de selección por dispositivo. Pantallas color, memorias.
-- **[[I²S]]**: solo audio.
-- **USB**: complejo por dentro y cómodo por fuera. Trae alimentación y datos.
+T("Los otros buses",`| Bus | Cables | Velocidad típica | Para qué |
+| [[UART]] | 2 más GND | 0,1 a 1 Mb/s | Dos dispositivos que conversan |
+| [[I²C]] | 2 compartidos, con pull-ups | 0,1 a 0,4 Mb/s | Pantallas chicas, sensores, expansores de pines |
+| [[SPI]] | 3 y uno más por dispositivo | 10 a 80 Mb/s | Pantallas color, memorias |
+| [[I²S]] | 3 | 1,5 a 6 Mb/s | Audio digital, y nada más |
+| USB | 1 solo cable | 12 Mb/s o más | Datos y alimentación juntos |
+
+En I²C cada dispositivo tiene una **dirección**, y dos con la misma no pueden convivir. En SPI no hay direcciones: se elige con un cable propio, el de selección.
 
 Para unir el ESP32-S3 con la Raspberry Pi vas a usar **USB**: un cable, niveles resueltos y alimentación incluida.`),
 C("Diseñar los mensajes","Texto de una línea: se puede leer con cualquier terminal, y eso vale oro al depurar.",`

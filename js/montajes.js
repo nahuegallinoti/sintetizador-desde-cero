@@ -33,6 +33,13 @@ const FB=[R("G5","G6",1e4)];
 const BASE=[...RAIL,...CHIP,...POW,...UNUSED,...DEC],OSC=[...BASE,...TIM,...FB];
 const LED1=[RED("T+3","A3"),R("B3","B8",330),L("D8","D10"),BLU("T-10","A10")];
 
+/* ayudas para los retos: miden el comportamiento, no la forma del montaje */
+const memo=new Map(),once=(a,tag,fn)=>{const k=tag+JSON.stringify(a.parts.map(p=>[p.k,p.h,p.v,p.pos,p.on,p.col]));if(!memo.has(k)){if(memo.size>60)memo.clear();memo.set(k,fn())}return memo.get(k)};
+const strip=h=>root.Proto_strip(h),nodeOf=h=>strip(h)==="T-"?"gnd":strip(h);
+/* Ganancia entre dos agujeros: reemplaza al oscilador por un seno de 1 V */
+const gain=(a,from,to,f)=>once(a,["g",from,to,f].join(),()=>{const r=a.sim(.012+3/f,{rec:to,from:.012,dt:Math.min(1e-5,1/f/100),edit:nl=>{for(let i=nl.length;i--;)if(nl[i].type==="INV")nl.splice(i,1);nl.push({type:"V",n:[nodeOf(from),"gnd"],fn:t=>1.5+Math.sin(2*Math.PI*f*t),f,rs:1})}}).rec;return r.pp/2});
+const pinHole=(a,n)=>{const p=chip(a);return p&&root.Proto.pinsOf(p)[n-1]};
+
 const s_free={hint:"Los condensadores y entradas llevan a masa con cables azules. Tocá dos agujeros: uno del carril − y otro de la tira que corresponde."};
 const LABS={
 proto:{title:"Mapa de contactos",strips:true,parts:["wire"],steps:[
@@ -244,11 +251,44 @@ voz:{title:"La primera voz completa",parts:["hc14","wire","res","cap","pot"],sta
   {t:"Salida: 1 µF en serie, después 47 kΩ y 10 kΩ a GND.",ok:a=>a.of("res",4.7e4).some(r=>[0,1].some(i=>a.between("res",a.pin(r,i),a.G,1e4)&&a.of("cap",1e-6).some(c=>other(a,c,a.pin(r,1-i))))),sol:[C("G20","G24",1e-6),R("H24","H27",4.7e4),R("I27","I29",1e4),BLU("B-30","J29")]},
   {t:"CH1 en la salida final y escuchala.",ok:a=>a.of("res",4.7e4).some(r=>[0,1].some(i=>a.between("res",a.pin(r,i),a.G,1e4)&&probe(a,"a",a.pin(r,i)))),scope:{a:"F27"}}],
   end:"Fuente, oscilador, filtro y salida: la cadena entera del sintetizador en una placa."},
+/* ---- retos: un objetivo medible y muchas soluciones posibles ---- */
+reto_led:{title:"Reto: un LED que gaste poco",reto:1,parts:["wire","res","led"],steps:[
+  {t:"Encendé un LED rojo con una corriente de entre 1 y 2 mA.",why:"No hay una única respuesta. Calculá R con lo que le queda después de los 1,8 V del LED y elegí un valor que caiga en el rango.",hint:"Quedan 1,5 V para la resistencia. Con 1 kΩ circulan 1,5 mA. También valen dos resistencias en serie.",
+   ok:a=>a.of("led").length===1&&a.led().some(i=>inA(i,1e-3,2e-3)),sol:[RED("T+3","A3"),R("B3","B8",1e3),L("D8","D10"),BLU("T-10","A10")]}],
+  end:"Con 1,5 mA un LED moderno se ve perfectamente. Dieciséis así gastan 24 mA en lugar de 70: en un panel lleno, se nota."},
+reto_divisor:{title:"Reto: una referencia que no se hunda",reto:1,parts:["wire","res"],start:RAIL,meter:{mode:"V"},steps:[
+  {t:"Armá un divisor que entregue 2,2 V (±0,1 V) y medilo con la punta roja.",why:"R2 ÷ (R1 + R2) tiene que valer dos tercios.",hint:"Buscá dos valores comerciales donde el de abajo sea el doble del de arriba: 470 Ω y 1 kΩ, o 1 kΩ y 2,2 kΩ.",
+   ok:a=>a.meter?.red&&a.net(a.meter.red)!==a.P&&met(a,"V",undefined,a.G)&&inA(a.reading(),2.1,2.3),sol:[RED("T+4","A4"),R("B4","B10",1e4),R("C10","C16",2.2e4),BLU("T-16","A16")],meter:{mode:"V",red:"E10",black:"T-20"}},
+  {t:"Ahora lográ que, al conectarle 10 kΩ, baje menos de 0,1 V, sin gastar más de 5 mA.",why:"La carga queda en paralelo con R2. Cuanto más chicas sean R1 y R2, menos se nota, y más corriente se desperdicia. La placa hace la prueba de carga por vos.",hint:"La salida se comporta como si tuviera en serie R1 en paralelo con R2. Ese número debe rondar los 300 Ω: probá 470 Ω arriba y 1 kΩ abajo.",
+   ok:a=>{if(!a.meter?.red||!inA(a.reading(),2.1,2.3))return false;const n=nodeOf(a.meter.red),q=x=>once(a,"d"+n+x,()=>{const s=a.sim(.01,{edit:nl=>{x&&nl.push({type:"R",n:[n,"gnd"],r:1e4})}});return[s.v(n),s.parts[0].i]}),[v,i]=q(0),[w]=q(1);return v-w<.1&&i<5e-3},
+   edit:m=>{const r=m.parts.filter(p=>p.k==="res");r[0].v=470;r[1].v=1e3}}],
+  end:"Un divisor siempre negocia entre firmeza y consumo. Cuando no alcanza, se agrega un seguidor con un operacional: firme y sin desperdicio."},
+reto_octava:{title:"Reto: el segundo oscilador, una octava abajo",reto:1,parts:["wire","res","cap"],start:[...RAIL,...CHIP,...POW,...UNUSED.filter(w=>!w.h.includes("J7")),...DEC,...TIM,...FB],scope:{a:"J6",b:"J8",tdiv:5e-4},steps:[
+  {t:"El primer oscilador ya suena. Con el segundo inversor (patas 3 y 4), armá otro que suene una octava más grave.",why:"Una octava abajo es la mitad de la frecuencia: el doble de R × C.",hint:"El doble de R: dos de 10 kΩ en serie entre las patas 4 y 3. O el doble de C: dos de 100 nF en paralelo de la pata 3 a GND.",
+   ok:a=>{const A=pinHole(a,2),B=pinHole(a,4);if(!A||cp(a,3)===a.G||cp(a,3)===a.P)return false;const[x,y]=once(a,"oct",()=>[range(a,A),range(a,B)]);return x.pp>2&&y.pp>2&&inA(y.f/x.f,.47,.53)},
+   sol:[R("G8","G15",1e4),R("H15","H7",1e4),C("I7","I13"),BLU("B-13","J13")]}],
+  end:"Dos osciladores a una octava: es el truco más viejo para engordar un bajo. Muchos sintetizadores traen un “sub-oscilador” solo para esto."},
+reto_corte:{title:"Reto: un corte entre 1 y 2 kHz",reto:1,parts:["wire","res","cap","pot"],start:OSC,scope:{a:"J6",b:"F20",tdiv:5e-4},steps:[
+  {t:"Después del oscilador, armá un filtro paso bajo con el corte entre 1 y 2 kHz. Dejá CH2 en su salida.",why:"La placa inyecta senos de 100 Hz, 1 kHz y 2 kHz y mide cuánto pasa: el corte está donde queda el 70,7 %.",hint:"fc = 1 ÷ (2π × R × C). Con 100 nF, R tiene que quedar entre 800 Ω y 1,6 kΩ. Con 10 nF, entre 8 y 16 kΩ.",
+   ok:a=>{const i=pinHole(a,2),o=a.scope?.b;if(!i||!o||a.net(o)===cp(a,2)||!a.parts.some(p=>root.Proto.pinsOf(p).some(h=>strip(h)===strip(o))))return false;return gain(a,i,o,100)>.9&&gain(a,i,o,1000)>=.7&&gain(a,i,o,2000)<=.712},
+   sol:[R("H6","H20",1e3),C("I20","I22"),BLU("B-22","J22")],scope:{b:"F20"}}],
+  end:"Hay muchas parejas R y C con el mismo corte. La que elijas cambia otra cosa: con R chica, el filtro le exige más corriente al chip; con R grande, se hunde más al conectarle la etapa siguiente."},
+reto_lfo:{title:"Reto: un LFO que se vea",reto:1,parts:["wire","res","cap","led"],start:BASE,steps:[
+  {t:"Hacé que un LED parpadee entre 1 y 4 veces por segundo.",why:"Es el mismo oscilador, mil veces más lento. f ≈ 1 ÷ (R × C).",hint:"Necesitás R × C cerca de medio segundo: 1 MΩ con 470 nF. El LED va con su resistencia de 330 Ω desde la pata 2 a GND.",
+   ok:a=>{const l=a.of("led")[0];if(!l||!a.of("res").some(r=>r.v>=2.2e5||r.v>=1e5))return false;return once(a,"lfo",()=>{const s=a.sim(.001);if(s.parts.every(p=>p.type!=="C"))return false;const r=a.freq(l.h[0],6);return r.pp>1&&inA(r.f,1,4)&&a.of("res").some(x=>[0,1].some(i=>a.pin(x,i)===a.pin(l,0)))})},
+   sol:[R("G5","G6",1e6),C("I3","I5",4.7e-7),BLU("B-3","J3"),R("H6","H12",330),L("I12","I13"),BLU("B-13","J13")]}],
+  end:"Un LFO no se oye: mueve otra cosa. Conectado al cutoff da un wah automático; al volumen, un trémolo; al pitch, un vibrato."},
 /* ---- averías ---- */
+falla_chip:{title:"Avería: el chip no da señales",fault:1,parts:["wire","res","cap"],start:[...RAIL,...CHIP,RED("T+13","A12"),BLU("B-11","J11"),...UNUSED,...DEC,...TIM,...FB],scope:{a:"J6",b:"J5",tdiv:5e-4},meter:{mode:"V"},steps:[
+  {t:"Todo parece en su lugar, pero la salida está muerta. Encontrá la causa y reparala.",why:"Antes de sospechar del chip, medí su alimentación en las patas, no en el carril.",hint:"Contá las columnas: la pata 14 está en la columna 5. ¿A qué columna llega el cable rojo?",ok:a=>oscOK(a),edit:m=>{m.parts.find(p=>p.k==="wire"&&p.h.includes("A12")).h=["T+13","A5"]}}],end:"Los 3,3 V llegaban a la columna 12, donde no hay ninguna pata. Es la avería más común de todas y la que más chips sanos manda a la basura."},
+falla_boton:{title:"Avería: el botón siempre lee 0",fault:1,parts:["wire","res","btn"],start:[...RAIL,BLU("T-4","A4"),R("B4","B10",1e4),{k:"btn",h:["F10"]},BLU("T-12","A12")],meter:{mode:"V",red:"D10",black:"T-20"},steps:[
+  {t:"El pin (columna 10) lee 0 V con el botón suelto y también apretado. Reparalo.",why:"Una resistencia de pull-up tira del nodo hacia arriba. ¿Hacia dónde está tirando esta?",hint:"Seguí la resistencia de 10 kΩ desde la columna 10: tiene que terminar en 3,3 V.",
+   ok:a=>a.of("btn").some(b=>{const n=[a.pin(b,0),a.pin(b,2)].find(x=>x!==a.G);if(!n||n===a.P)return false;const v=on=>{const s=a.sim(.005,{edit:nl=>nl.forEach(p=>{if(p.type==="SW")p.on=on})});return s.v(n)};return v(false)>3.1&&v(true)<.2}),
+   edit:m=>{const w=m.parts.find(p=>p.k==="wire"&&p.h.includes("A4"));w.h=["T+4","A4"];w.col="rojo"}}],end:"La resistencia iba a GND: era un pull-down con el botón también a GND, así que el nodo nunca podía subir."},
 falla_led:{title:"Avería: el LED no enciende",fault:1,parts:["wire","res","led"],start:[RED("T+3","A3"),R("B3","B8",330),L("D9","D12"),BLU("T-12","A12")],meter:{mode:"V"},steps:[
   {t:"La fuente está encendida y todo parece puesto. Encontrá la avería y reparala.",why:"Seguí el voltaje columna por columna desde el +.",hint:"Medí la columna 8 y después la 9. ¿Son el mismo nodo?",ok:a=>a.led().some(i=>inA(i,1e-3,.02)),edit:m=>{m.parts.find(p=>p.k==="led").h=["D8","D12"]}}],end:"El ánodo estaba en la columna 9 y la resistencia terminaba en la 8: a un agujero de distancia, pero en otra tira."},
 falla_osc:{title:"Avería: el oscilador está mudo",fault:1,parts:["wire","res","cap"],start:[...BASE,...TIM,R("G5","G7",1e4)],scope:{a:"J6",b:"J5",tdiv:5e-4},steps:[
-  {t:"El chip está alimentado, pero la salida no se mueve. Reparalo.",why:"Comprobá primero alimentación, después entrada y después el bucle.",hint:"La resistencia de realimentación tiene que unir las patas 1 y 2. ¿A qué pata llega?",ok:a=>oscOK(a),edit:m=>{m.parts.find(p=>p.k==="res").h=["G5","G6"]}}],end:"La resistencia iba a la pata 3, que está a GND: mantenía la entrada en 0 V para siempre."},
+  {t:"El chip está alimentado, pero la salida no se mueve. Reparalo.",why:"Comprobá primero alimentación, después entrada y después el bucle.",hint:"La resistencia de realimentación tiene que unir las patas 1 y 2. ¿A qué pata llega?",ok:a=>oscOK(a),edit:m=>{m.parts.find(p=>p.k==="res").h=["G5","G6"]}}],end:"La resistencia iba a la pata 3, que está a GND: mantenía la entrada en 0 V y la salida fija en alto."},
 falla_filtro:{title:"Avería: el filtro no filtra",fault:1,parts:["wire","res","cap"],start:[...OSC,R("H6","H20",4700),C("I20","I22"),BLU("T-22","A22")],scope:{a:"J6",b:"F20",tdiv:5e-4},steps:[
   {t:"CH2 debería verse redondeada, pero es idéntica a CH1. Reparalo.",hint:"¿El condensador llega de verdad a GND? Mirá en qué mitad de la columna 22 está el cable azul.",ok:a=>a.of("res",4700).some(r=>{const o=other(a,r,cp(a,2));return o&&a.between("cap",o,a.G)}),sol:[BLU("B-22","J22")]}],end:"El cable a masa estaba en la mitad superior y el condensador en la inferior. Sin camino a GND, el condensador no hace nada."},
 falla_corto:{title:"Avería: la fuente se apaga sola",fault:1,parts:["wire","res","led"],start:[...LED1,BLU("T-3","D3")],steps:[

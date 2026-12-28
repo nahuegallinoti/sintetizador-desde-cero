@@ -57,6 +57,11 @@ Es la misma en los tres. **La corriente no se gasta.** Lo que se entrega por el 
 T("Un sentido por convención",`Los electrones son negativos y salen del polo negativo. Pero la convención se fijó antes de descubrirlos: la **[[corriente convencional]]** va del **positivo al negativo** por fuera de la pila.
 
 Todos los esquemas, hojas de datos y flechas de símbolos usan la convencional. Los puntos amarillos de esta aplicación también. No es un error a corregir: las cuentas dan exactamente igual.`),
+T("Continua y alterna",`Una pila empuja siempre hacia el mismo lado: su corriente es **[[corriente continua|continua]]** (DC, por *direct current*). Todo lo que alimenta chips es continua.
+
+En la **[[corriente alterna|alterna]]** (AC) el sentido se invierte una y otra vez. La del enchufe lo hace 50 veces por segundo en Europa y en buena parte de Sudamérica, y 60 en Norteamérica.
+
+El **sonido también es alterna**: un voltaje que va y viene cientos o miles de veces por segundo. En tu instrumento conviven las dos: continua para dar energía, alterna para llevar la música. Buena parte del diseño consiste en que no se mezclen donde no deben.`),
 Q("Un lazo tiene pila, resistencia y LED. Medís 4 mA antes del LED. ¿Cuánto hay después del LED?",["4 mA","Menos, el LED consume una parte","0 mA, el LED la usó toda"],0,"Hay un solo camino. Si saliera menos de lo que entra, la carga se acumularía dentro del LED sin límite."),
 P("Quién decide cuánta corriente circula","Una fuente dice “5 V, 3 A” en la etiqueta. Le conectás un LED con su resistencia. ¿Le mete 3 A?","No. La etiqueta dice que la fuente **mantiene** 5 V y que **puede llegar** a entregar 3 A. Cuánto circula lo decide el circuito conectado: acá, unos 10 mA.\n\nUsar una fuente con más amperios de los necesarios es seguro. Usar una con más **voltios** no."),
 R("La fuente entrega lo que se le pida hasta 1 A; a partir de ahí se protege y se apaga.","Cada fuente tiene su propio límite y su forma de reaccionar: algunas bajan el voltaje, otras se cortan, y una batería de litio sin protección puede entregar decenas de amperios y prenderse fuego. Para aprender, usá un puerto USB o una fuente con limitación de corriente."),
@@ -165,6 +170,15 @@ Dos iguales dan la mitad: 10 kΩ con 10 kΩ son 5 kΩ. Si una es mucho menor, ma
 
 El resultado siempre es menor que la más chica de las dos. Sirve para detectar errores de cuenta.`),
 {k:"q",t:"Hacé la cuenta",...N("¿Cuánto dan 10 kΩ y 2,5 kΩ en paralelo? Respondé en kiloohmios.",2,"kΩ","(10 × 2,5) ÷ 12,5 = 2 kΩ. Menor que 2,5, como debe ser.",.02)},
+E("mixto","Serie y paralelo a la vez",`En los circuitos reales aparecen mezclados. Se resuelven **de adentro hacia afuera**:
+
+1. R2 y R3 comparten sus dos nodos: están en paralelo. Reemplazalas por su equivalente.
+2. Ese equivalente queda en serie con R1. Sumalos.
+3. Con el total sacás la corriente de la fuente, y con ella el voltaje del nodo del medio.
+4. Ese voltaje, dividido por R2 y por R3, da lo que pasa por cada una.
+
+Bajá R3 y mirá: el nodo del medio **se hunde**, aunque no tocaste R1 ni R2. Es lo mismo que le pasa a una señal cuando le conectás algo que pide demasiada corriente.`),
+Q("En ese circuito desconectás R3. ¿Qué le pasa a la corriente que pasa por R2?",["Aumenta un poco","No cambia, son ramas independientes","Se corta"],0,"Sin R3 baja la corriente total, cae menos voltaje en R1 y el nodo del medio sube. Las ramas son independientes solo cuando la fuente está conectada **directamente** a ellas, sin una R1 en el camino."),
 P("Una sola resistencia para dos LED","Para ahorrar, ponés un LED rojo y uno verde en paralelo y una única resistencia para los dos. ¿Encienden los dos?","El rojo sí, el verde casi nada. Al estar en paralelo comparten voltaje, y el rojo se planta en unos 1,8 V; el verde necesita cerca de 2,1 V para conducir en serio. En la simulación, el verde recibe más de cien veces menos corriente.\n\nCada LED lleva su resistencia. Lo vas a montar en la protoboard en la lección 12."),
 Y(4,`Todos los chips del instrumento se alimentan **en paralelo**: los mismos 3,3 V y GND para cada uno. Por eso la fuente debe poder con la suma de consumos.`)],
 ev:[O("Tenés un LED encendido y agregás otro en paralelo con su propia resistencia. ¿El primero pierde brillo?",["No, si la fuente mantiene el voltaje","Sí, la mitad","Se apaga"],0,"Cada rama ve los mismos 3,3 V. Aumenta el total que entrega la fuente."),O("Conectás el multímetro para medir voltaje. ¿Cómo queda respecto del componente?",["En paralelo","En serie","Da lo mismo"],0,"Comparte sus dos nodos. Es la próxima gran idea.")]};

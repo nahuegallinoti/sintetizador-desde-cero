@@ -20,6 +20,8 @@ def run(browser):
     page.locator(".explain").wait_for()
     page.get_by_text("Próximo cambio").click()
     assert "Descarga" in page.locator(".explain").inner_text()
+
+    # Placa: pista, colocar por coordenada, deshacer y rehacer
     page.evaluate("location.hash='montaje-proto'")
     page.locator("[data-g=hint]").click()
     assert page.locator(".targets circle").count() == 2
@@ -33,6 +35,31 @@ def run(browser):
     assert "1 de 3" in page.locator(".guide header").inner_text()
     page.locator("[data-a=redo]").click()
     assert "2 de 3" in page.locator(".guide header").inner_text()
+
+    # Entrar y salir con el cursor no debe dejar errores ni el nodo marcado
+    page.locator(".bsvg").hover(position={"x": 120, "y": 120})
+    assert page.evaluate("!!$('.netg').innerHTML")
+    page.locator("h1").hover()
+    assert page.evaluate("!$('.netg').innerHTML")
+
+    # Multímetro en frecuencia y osciloscopio con sus mandos
+    freq = page.evaluate("""() => new Promise(resolve => {
+      const board = new Board({lab: LABS.visor});
+      $("#page").replaceChildren(board.node);
+      board.openMeter({mode:"Hz", red:"H6", black:"B-20"});
+      Object.assign(board.scope, {a:"J6", b:"J5", vdiv:1, ac:true, trig:0});
+      let n = 0;
+      const next = () => ++n < 60 ? requestAnimationFrame(next) : resolve([board.meter.value, board.scope.locked]);
+      next();
+    })""")
+    assert 900 < freq[0] < 990 and freq[1], freq
+
+    # Las averías no muestran la causa hasta pedir la pista
+    page.evaluate("location.hash='montaje-falla_chip'")
+    page.locator(".diag p").first.wait_for()
+    assert "pata 14" not in page.locator(".diag").inner_text()
+    page.locator("[data-g=hint]").click()
+    assert "pata 14" in page.locator(".diag").inner_text()
 
     # Ejecutar la guía de la interfaz, además de evaluar el modelo por separado.
     failures = page.evaluate("""() => {
@@ -53,10 +80,36 @@ def run(browser):
       return failures;
     }""")
     assert not failures, failures
+
+    # Todas las actividades se crean y responden a sus controles sin errores
+    page.evaluate("""() => {
+      for (const id of Object.keys(WID)) {
+        const node = WID[id]();
+        $("#page").replaceChildren(node);
+        for (const input of node.querySelectorAll("input[type=range]"))
+          for (const v of [input.min, input.max]) { input.value = v; input.dispatchEvent(new Event("input", {bubbles:true})); }
+        for (const b of node.querySelectorAll(".seg button")) b.click();
+        node.redraw?.();
+        Snd.stop();
+      }
+    }""")
+    page.evaluate("location.hash='calculadoras'")
+    first = page.locator(".calc").first
+    first.locator("input").nth(2).fill("10")
+    assert "150 Ω" in first.inner_text()
+    first.locator("input").nth(2).fill("nada")
+    assert "Escribí un valor" in first.inner_text()
+
     for width in (390, 1366):
         page.set_viewport_size({"width":width, "height":844})
         overflow = page.evaluate("""async () => {
           const overflow = [];
+          for (const h of [...Object.keys(ROUTES), "montaje-libre", "montaje-voz"]) {
+            history.replaceState(null,"","#"+h);
+            go();
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            if (document.body.scrollWidth>innerWidth) overflow.push(location.hash);
+          }
           for (const t of TEMAS) {
             for (const [i, step] of stepsOf(t.id).entries()) {
               history.replaceState(null,"","#leccion-"+t.id+"-"+(i+1));
@@ -75,7 +128,7 @@ def run(browser):
         }""")
         assert not overflow, overflow
     assert not errors, errors
-    print("Chrome OK · 32 montajes, 59 casos y todos los pasos en dos tamaños")
+    print("Chrome OK · 39 montajes, 59 casos, actividades y todos los pasos en dos tamaños")
 
 
 if __name__ == "__main__":

@@ -59,8 +59,10 @@ const modOf=id=>MODULOS.findIndex(m=>id>=m.from&&id<=m.to);
 /* ---- texto: **negrita**, [[término]], [[término|visible]], {{fórmula}}, `código`, listas con "- " ---- */
 const gk=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const GL=new Map(GLOSARIO.map(([t,d,a])=>[[t,...(a||[])],[t,d]]).flatMap(([ks,v])=>ks.map(k=>[gk(k),v])));
+/* primer tema que usa cada término */
+const GT=new Map;for(const t of TEMAS)for(const m of JSON.stringify(LEC[t.id]).matchAll(/\[\[([^"\[\]|]+)/g)){const g=GL.get(gk(m[1]));if(g&&!GT.has(gk(g[0])))GT.set(gk(g[0]),t.id)}
 function inline(s){return esc(s).replace(/\[\[(.+?)\]\]/g,(_,x)=>{const[a,b]=x.split("|"),g=GL.get(gk(a.replace(/&#39;/g,"'")));return g?`<button type="button" class="tm" data-g="${esc(gk(a))}">${b||a}</button>`:(b||a)}).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>").replace(/\*([^*\n]+)\*/g,"<em>$1</em>")}
-function md(t){if(!t)return"";return t.trim().split(/\n\s*\n/).map(p=>{p=p.trim();if(p.startsWith("{{"))return`<div class="fo">${esc(p.slice(2,-2).trim())}</div>`;if(p.startsWith("- "))return"<ul>"+p.split(/\n\s*- /).map(x=>`<li>${inline(x.replace(/^- /,"").replace(/\s+/g," "))}</li>`).join("")+"</ul>";if(/^1\. /.test(p))return"<ol>"+p.split(/\n\s*\d+\. /).map(x=>`<li>${inline(x.replace(/^1\. /,"").replace(/\s+/g," "))}</li>`).join("")+"</ol>";return`<p>${inline(p.replace(/\s+/g," "))}</p>`}).join("")}
+function md(t){if(!t)return"";return t.trim().split(/\n\s*\n/).map(p=>{p=p.trim();if(p.startsWith("{{"))return`<div class="fo">${esc(p.slice(2,-2).trim())}</div>`;if(p.startsWith("|")){const F=p.split("\n").map(f=>f.trim().replace(/^\||\|$/g,"").split("|").map(c=>inline(c.trim())));return`<div class="tb"><table><thead><tr>${F[0].map(c=>`<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${F.slice(1).map(f=>`<tr>${f.map((c,i)=>i?`<td>${c}</td>`:`<th scope="row">${c}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`}if(p.startsWith("- "))return"<ul>"+p.split(/\n\s*- /).map(x=>`<li>${inline(x.replace(/^- /,"").replace(/\s+/g," "))}</li>`).join("")+"</ul>";if(/^1\. /.test(p))return"<ol>"+p.split(/\n\s*\d+\. /).map(x=>`<li>${inline(x.replace(/^1\. /,"").replace(/\s+/g," "))}</li>`).join("")+"</ol>";return`<p>${inline(p.replace(/\s+/g," "))}</p>`}).join("")}
 
 /* ---- preguntas ---- */
 function question(q,cb){
@@ -74,10 +76,10 @@ const evalOf=id=>{const t=TEMAS[id-1],L=LEC[id];return[{q:t.q,o:t.o,a:t.a,why:t.
 
 /* ---- navegación ---- */
 let page="inicio",lesson=null,stepN=0,open=new Set,query="";
-const ROUTES={inicio:["Inicio",vHome],laboratorio:["Laboratorio",vLabs],repaso:["Repaso",vReview],glosario:["Glosario",vGloss],apuntes:["Apuntes y favoritos",vNotes],dudas:["Mis dudas",vFaq],ajustes:["Ajustes",vConf]};
+const ROUTES={inicio:["Inicio",vHome],laboratorio:["Laboratorio",vLabs],calculadoras:["Calculadoras",vCalc],repaso:["Repaso",vReview],glosario:["Glosario",vGloss],apuntes:["Apuntes y favoritos",vNotes],dudas:["Mis dudas",vFaq],ajustes:["Ajustes",vConf]};
 function dueCards(){const t=today(),r=[];for(const id in S.done){if(!Object.hasOwn(LEC,id))continue;evalOf(id).forEach((_,k)=>{const c=S.cards[id+"-"+k];if(!c||c.d<=t)r.push([+id,k,c])})}return r}
 function side(){
-  $("#links").innerHTML=[["laboratorio","Laboratorio"],["repaso","Repaso"],["apuntes","Apuntes"],["dudas","Mis dudas"],["glosario","Glosario"],["ajustes","Ajustes"]].map(([k,l])=>`<a href="#${k}" class="${page===k?"cur":""}">${l}${k==="repaso"&&dueCards().length?`<b aria-label="preguntas pendientes">${Math.min(99,dueCards().length)}</b>`:""}</a>`).join("");
+  $("#links").innerHTML=[["laboratorio","Laboratorio"],["calculadoras","Calculadoras"],["repaso","Repaso"],["apuntes","Apuntes"],["dudas","Mis dudas"],["glosario","Glosario"],["ajustes","Ajustes"]].map(([k,l])=>`<a href="#${k}" class="${page===k?"cur":""}" ${page===k?'aria-current="page"':""}>${l}${k==="repaso"&&dueCards().length?`<b aria-label="preguntas pendientes">${Math.min(99,dueCards().length)}</b>`:""}</a>`).join("");
   const q=gk(query.trim());
   if(q){const L=TEMAS.filter(t=>String(t.id)===q||gk(t.title).includes(q)||searchStep(t.id,q)>=0),G=GLOSARIO.filter(([t,,a])=>gk(t+" "+(a||[]).join(" ")).includes(q)).slice(0,6);
     $("#nav").innerHTML=`<div class="mod">${G.map(([t])=>`<a href="#termino-${GLOSARIO.findIndex(x=>x[0]===t)}"><span></span><span>${esc(t)}</span><span>término</span></a>`).join("")}${L.map(link).join("")||(G.length?"":'<p class="note" style="padding:12px">Nada con ese nombre. Probá con otra palabra.</p>')}</div>`;return}
@@ -103,12 +105,16 @@ function go(){
 function top_(){const L=page==="leccion";$("#where").textContent=L?`${MODULOS[modOf(lesson)].n}, tema ${lesson} de 59`:page==="montaje"?"Laboratorio":ROUTES[page]?.[0]||"";$("#where").dataset.short=L?"Tema "+lesson:$("#where").textContent;$("#bm").hidden=$("#nt").hidden=!L;if(L){const on=S.bm.includes(lesson);$("#bm").innerHTML=on?ICON.staron:ICON.star;$("#bm").classList.toggle("on",on);$("#bm").setAttribute("aria-pressed",on);$("#nt").classList.toggle("on",!!S.notes[lesson])}}
 const closeSide=()=>{$("#menu").setAttribute("aria-expanded","false");$("#side").classList.remove("open");$("#scrim").classList.remove("open")};
 
+/* Minutos de estudio: lectura a 160 palabras por minuto más el tiempo de manos en cada actividad */
+const MIN={esq:1.2,wid:1.8,lab:5,labs:10,q:.6,what:.5,code:1.5,synth:1.2};
+const minutos=id=>{const L=LEC[id].steps;return Math.max(5,Math.round(L.reduce((s,x)=>s+(MIN[x.k]||0)+[x.x,x.y,x.r,x.a,x.b,...(x.c instanceof Array?x.c.flat():[])].filter(v=>typeof v==="string").join(" ").split(/\s+/).length/160,1.5)))};
+const horas=m=>m<60?`${m} min`:`${Math.floor(m/60)} h${m%60>=30?" y media":""}`;
 /* ---- lección por pasos ---- */
 const stepsOf=id=>[...(LEC[id]?.steps||[]),{k:"eval",t:"Evaluación"}];
 function vLesson(){
   const t=TEMAS[lesson-1],ST=stepsOf(lesson),s=ST[stepN],P=$("#page");Snd.stop();
   (S.seen[lesson]??=[]);if(!S.seen[lesson].includes(stepN))S.seen[lesson].push(stepN);S.step[lesson]=stepN;save();
-  const head=el(`<div><div class="lh">${numRes(lesson)}<span>${`Paso ${stepN+1} de ${ST.length}${isDone(lesson)?", tema entendido":""}`}</span></div><${stepN?"p":"h1"} class="${stepN?"lead":""}">${esc(t.title)}</${stepN?"p":"h1"}><div class="segs" role="navigation" aria-label="Pasos">${ST.map((x,i)=>`<button type="button" class="${i===stepN?"c":S.seen[lesson].includes(i)?"v":""}" data-s="${i}" title="${esc(x.t)}" aria-label="Paso ${i+1}: ${esc(x.t)}" ${i===stepN?'aria-current="step"':""}><i></i></button>`).join("")}</div></div>`);
+  const head=el(`<div><div class="lh">${numRes(lesson)}<span>${`Paso ${stepN+1} de ${ST.length}`}</span>${isDone(lesson)?`<span class="ok">${ICON.ok}Tema entendido</span>`:`<span>Unos ${minutos(lesson)} min en total</span>`}</div><${stepN?"p":"h1"} class="${stepN?"lead":""}">${esc(t.title)}</${stepN?"p":"h1"}><div class="segs" role="navigation" aria-label="Pasos">${ST.map((x,i)=>`<button type="button" class="${i===stepN?"c":S.seen[lesson].includes(i)?"v":""}" data-s="${i}" title="${esc(x.t)}" aria-label="Paso ${i+1}: ${esc(x.t)}" ${i===stepN?'aria-current="step"':""}><i></i></button>`).join("")}</div></div>`);
   $(".segs",head).onclick=e=>{const b=e.target.closest("[data-s]");if(b)setStep(+b.dataset.s)};
   const selector=el(`<label class="step-picker">Ir al paso<select>${ST.map((x,i)=>`<option value="${i}" ${i===stepN?"selected":""}>${i+1} · ${esc(x.t)}</option>`).join("")}</select></label>`);
   $("select",selector).onchange=e=>setStep(+e.target.value);
@@ -117,7 +123,7 @@ function vLesson(){
   if(s.k==="synth"){
     body.append(casoPractico(lesson));
     const links=LEC[lesson].steps.filter(x=>x.k==="lab");
-    if(links.length)body.append(rowOf(...links.map(x=>el(`<a class="btn" href="#montaje-${x.id}">Practicar · ${esc(LABS[x.id].title)} →</a>`))));
+    if(links.length)body.append(rowOf(...links.map(x=>el(`<a class="btn" href="#montaje-${x.id}">${LABS[x.id].reto?"":"Practicar: "}${esc(LABS[x.id].title)}</a>`))));
   }
   if(s.k==="code"){
     const copyCode=el('<button class="btn" type="button">Copiar código</button>');
@@ -128,6 +134,9 @@ function vLesson(){
   const source={
     14:["Medición de resistencia y continuidad · Fluke","https://assets.fluke.com/manuals/15b17b__umeng0300.pdf#page=11"],
     24:["Hoja de datos del SN74HC14 · Texas Instruments","https://www.ti.com/lit/ds/symlink/sn74hc14.pdf"],
+    37:["Opciones del menú de herramientas para ESP32 · Espressif","https://docs.espressif.com/projects/arduino-esp32/en/latest/guides/tools_menu.html"],
+    45:["El archivo config.txt · Raspberry Pi","https://www.raspberrypi.com/documentation/computers/config_txt.html"],
+    54:["Manual del editor de PCB · KiCad","https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html"],
     41:["Rango y calibración del ADC · Espressif","https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/peripherals/adc.html"],
     43:["API de LEDC para Arduino · Espressif","https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ledc.html"]
   }[lesson];
@@ -138,6 +147,9 @@ function vLesson(){
   P.replaceChildren(head,body,nav);side()}
 function setStep(n){history.replaceState(null,"","#leccion-"+lesson+"-"+(n+1));stepN=n;vLesson();scrollTo({top:0});$("#page").focus({preventScroll:true})}
 function move(d){const n=stepN+d,L=stepsOf(lesson).length;if(n<0){if(lesson>1)location.hash="leccion-"+(lesson-1)}else if(n>=L){if(lesson<59)location.hash="leccion-"+(lesson+1)}else setStep(n)}
+/* Resaltado mínimo: comentarios, textos, números y palabras clave de C++, Python y consola */
+const CLAVE=/^(?:const|int|float|bool|void|uint8_t|uint32_t|int8_t|if|else|for|while|return|struct|true|false|static|def|class|import|from|as|with|try|except|finally|raise|not|in|and|or|None|True|False|pass|self|sudo)$/;
+const pinta=c=>c.replace(/(\/\/.*|(?<![\w"'])#(?!include|define).*)|("(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?f?\b)|([A-Za-z_]\w*)|[\s\S]/g,(m,com,str,num,w)=>com?`<i>${esc(com)}</i>`:str?`<span class="cs">${esc(str)}</span>`:num?`<span class="cn">${num}</span>`:w&&CLAVE.test(w)?`<span class="ck">${w}</span>`:esc(m));
 function renderStep(s){
   const h=`<h2>${esc(s.t)}</h2>`,tx=s.x?`<div class="tx">${md(s.x)}</div>`:"";const one=(...c)=>{const n=el(`<section class="step">${h}${tx}</section>`);n.append(...c.filter(Boolean));return n},two=c=>{const n=el(`<section class="step two">${h}${tx}<div></div></section>`);n.lastElementChild.append(c);return n};
   switch(s.k){
@@ -148,7 +160,7 @@ function renderStep(s){
     case"what":{const d=el(`<details class="fb"><summary><b>Ver qué pasa</b></summary><div class="tx" style="margin-top:10px">${md(s.r)}</div></details>`);return one(d)}
     case"comp":return one(el(`<div class="kt">${s.c.map((c,i)=>`<details ${i?"":"open"}><summary>${esc(c[0])}</summary><dl><dt>Qué hace</dt><dd>${inline(c[1])}</dd><dt>Por qué va así</dt><dd>${inline(c[2])}</dd><dt>Si lo cambiás o lo sacás</dt><dd>${inline(c[3])}</dd></dl></details>`).join("")}</div>`));
     case"real":return one(el(`<div class="vs"><div><h3>En la simulación</h3>${md(s.a)}</div><div><h3>En la mesa de trabajo</h3>${md(s.b)}</div></div>`));
-    case"code":return one(el(`<pre tabindex="0"><code>${esc(s.c.trim()).replace(/(\/\/.*|(?:^|\s)#(?!include|define).*)$/gm,"<i>$1</i>")}</code></pre>`),s.y&&el(`<div class="tx">${md(s.y)}</div>`));
+    case"code":return one(el(`<pre tabindex="0"><code>${pinta(s.c.trim())}</code></pre>`),s.y&&el(`<div class="tx">${md(s.y)}</div>`));
     case"lab":return one(labNode(s.id));
     case"labs":{const n=el("<div class='wid'></div>"),slot=el("<div></div>"),f=id=>slot.replaceChildren(labNode(id));n.append(rowOf(seg(s.ids.map(([a,b])=>[a,b]),s.ids[0][0],f)),slot);f(s.ids[0][0]);return one(n)}
     case"synth":{const T=TEMAS[lesson-1];return one(s.at!==undefined&&el(`<div>${FIG.bloques([["Controles","perillas y teclas"],["Oscilador","crea la nota"],["Filtro","da el brillo"],["VCA","le da forma"],["Mezcla y salida","la hace audible"]],s.at,"Cadena del sintetizador")}</div>`),T.rule&&el(`<div class="tx"><h3>Para recordar</h3><p class="rule">${inline(T.rule)}</p></div>`))}
@@ -184,18 +196,26 @@ function vHome(P){
   const h=el(`<div class="home">
   <section class="hero"><div><div><h1>Del circuito al sonido</h1>
     <p class="lead">Seguí la señal desde el oscilador hasta la salida. Ajustá los controles y escuchá qué cambia.</p></div></div></section>
-  <div class="cont"><a href="#leccion-${n.id}"><span>${nDone()===59?"Curso completo · Volver al cierre":st!==undefined?`Continuar · Paso ${st+1} de ${Lt}`:nDone()?"Próximo tema · "+MODULOS[modOf(n.id)].n:"Empezá por acá"}</span><strong>${n.id}. ${esc(n.title)} ${ICON.right}</strong></a>
+  <div class="cont"><a href="#leccion-${n.id}"><span>${nDone()===59?"Curso completo · Volver al cierre":st!==undefined?`Continuar · Paso ${st+1} de ${Lt}`:nDone()?`Próximo tema, unos ${minutos(n.id)} min`:"Empezá por acá"}</span><strong>${n.id}. ${esc(n.title)} ${ICON.right}</strong></a>
     <a href="#repaso"><span>Repaso de hoy</span><strong>${d?`${Math.min(d,10)} preguntas`:"Al día"} ${ICON.right}</strong></a>
-    <a href="#laboratorio"><span>Laboratorio</span><strong>Protoboard ${ICON.right}</strong></a></div>
-  <div class="progress-label"><h2>Tu recorrido</h2><span>${nDone()} de 59 temas · ${Math.round(nDone()/59*100)} %</span></div>
+    <a href="#laboratorio"><span>Laboratorio</span><strong>${Object.keys(LABS).length} montajes y retos ${ICON.right}</strong></a></div>
+  <div class="progress-label"><h2>Tu recorrido</h2><span>${nDone()} de 59 temas${nDone()<59?`, quedan unas ${horas(TEMAS.reduce((s,t)=>s+(isDone(t.id)?0:minutos(t.id)),0))}`:""}</span></div>
   <progress max="59" value="${nDone()}" aria-label="Temas confirmados"></progress>
   <div class="mods">${MODULOS.map((m,i)=>`<div style="--b:${MB[i]}"><i></i><div><h3>${m.n}</h3><p>${m.d}</p></div><div class="tl">${TEMAS.slice(m.from-1,m.to).map(t=>`<a href="#leccion-${t.id}" title="${esc(t.title)}" aria-label="${t.id}: ${esc(t.title)}${isDone(t.id)?", entendido":""}" class="${isDone(t.id)?"done":t.id===n.id?"next":""}">${t.id}</a>`).join("")}</div></div>`).join("")}</div>
   <p class="note" style="margin-top:22px">El color de cada módulo es su número en el código de colores de las resistencias, y el dibujo que acompaña a cada tema es una resistencia con su número en bandas: vas a terminar leyéndolas sin tabla.</p></div>`);
   const instrument=WID.cadena();
   instrument.classList.add("instrument");
   $(".hero",h).append(instrument);P.append(h)}
-function vLabs(P){const E=Object.entries(LABS),row=([k,l])=>{const t=TEMAS.find(t=>(LEC[t.id]?.steps||[]).some(s=>s.id===k&&s.k==="lab"||s.ids?.some(q=>q[0]===k)));return`<a href="#montaje-${k}"><span>${esc(l.title)}<br><small>${t?`Tema ${t.id}: ${esc(t.title)}`:""}</small></span><small>${S.labs[k]?.done?"Resuelto":S.labs[k]?"Empezado":""}</small></a>`};
-  P.append(el(`<div><h1>Laboratorio</h1><p class="lead" style="margin-top:10px">Armá circuitos a 3,3 V, probá conexiones y compará las mediciones. La placa usa modelos simplificados. En la mesa real, cortá la alimentación antes de mover cables.</p><div class="row" style="margin-top:20px"><a class="btn pri" href="#montaje-libre">Abrir mesa libre</a><a href="#montaje-proto" class="btn">Aprender a usar la placa</a></div><section class="sec"><h2>Encontrá la avería</h2><div class="list">${E.filter(x=>x[1].fault).map(row).join("")}</div></section><section class="sec"><h2>Montajes guiados</h2><div class="list">${E.filter(x=>!x[1].fault).map(row).join("")}</div></section></div>`));filtroLista(P,"Buscar por montaje, avería o tema")}
+const temaDe=k=>TEMAS.find(t=>(LEC[t.id]?.steps||[]).some(s=>s.id===k&&s.k==="lab"||s.ids?.some(q=>q[0]===k)));
+function vLabs(P){
+  const E=Object.entries(LABS),hechos=E.filter(([k])=>S.labs[k]?.done).length;
+  const card=([k,l])=>{const t=temaDe(k),st=S.labs[k]?.done?"Resuelto":S.labs[k]?"Empezado":"";return`<a href="#montaje-${k}" class="${st==="Resuelto"?"done":""}">${boardThumb(refParts(l))}<b>${esc(l.title.replace(/^(Reto|Avería): /,"").replace(/^./,c=>c.toUpperCase()))}</b><small><span>${t?`Tema ${t.id}`:""}</span><span>${st}</span></small></a>`};
+  const sec=(t,d,L)=>`<section class="sec"><h2>${t}</h2>${d?`<p>${d}</p>`:""}<div class="list cards">${L.map(card).join("")}</div></section>`;
+  P.append(el(`<div><h1>Laboratorio</h1><p class="lead" style="margin-top:10px">Una protoboard con simulación eléctrica a 3,3 V, multímetro y osciloscopio. Podés romper lo que quieras: acá es gratis.</p><div class="row" style="margin-top:20px"><a class="btn pri" href="#montaje-libre">Abrir mesa libre</a><a href="#montaje-proto" class="btn">Aprender a usar la placa</a><span class="lbl">${hechos} de ${E.length} resueltos</span></div>
+  ${sec("Retos de diseño","Un objetivo, ninguna receta. La placa mide el resultado: cualquier solución que cumpla vale.",E.filter(x=>x[1].reto))}
+  ${sec("Averías","Circuitos con una falla escondida. Encontrala midiendo.",E.filter(x=>x[1].fault))}
+  ${MODULOS.map((m,i)=>{const L=E.filter(([k,l])=>{const t=temaDe(k);return!l.fault&&!l.reto&&t&&modOf(t.id)===i});return L.length?sec("Paso a paso: "+m.n.toLowerCase().replace("esp32-s3","ESP32-S3"),"",L):""}).join("")}</div>`));
+  filtroLista(P,"Buscar por montaje, avería o tema")}
 function filtroLista(P,hint){
   const search=el(`<input class="filter" type="search" placeholder="${hint}" aria-label="${hint}">`);
   const status=el('<p class="note" role="status"></p>');
@@ -211,8 +231,13 @@ function filtroLista(P,hint){
 }
 function vLab(id){const P=$("#page");if(id==="libre"){const n=el(`<div class="step"><h1>Mesa libre</h1><div class="row"><label class="fld">Partir de un montaje<select id="preset"><option value="">Placa vacía</option>${Object.entries(LABS).filter(x=>!x[1].fault).map(([k,l])=>`<option value="${k}">${esc(l.title)}</option>`).join("")}</select></label></div></div>`);let b;const mk=parts=>{b?.node.remove();b=new Board({saved:{parts,power:S.labs.libre?.power},onsave:x=>{S.labs.libre=x;save()}});n.append(b.node)};mk(S.labs.libre?.parts||[]);
     $("#preset",n).onchange=e=>{const L=LABS[e.target.value];b.push();if(!L)b.m.parts=[];else{b.lab=L;b.refer(L.steps.length-1);b.lab=null;b.m.supply.on=true}b.changed();b.probesChanged()};P.append(n);return}
-  P.append(el(`<div class="step"><h1>${esc(LABS[id].title)}</h1></div>`));P.firstElementChild.append(labNode(id))}
-function vGloss(P){P.append(el(`<div><h1>Glosario</h1><p class="lead" style="margin:10px 0 22px">En las lecciones, tocá cualquier palabra subrayada con puntos para ver su definición.</p><dl class="gl">${[...GLOSARIO].sort((a,b)=>a[0].localeCompare(b[0],"es")).map(([t,d,a])=>`<div tabindex="-1" id="term-${GLOSARIO.findIndex(x=>x[0]===t)}" data-alias="${esc((a||[]).join(" "))}"><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl></div>`));filtroLista(P,"Filtrar términos y definiciones")}
+  const L=LABS[id],t=temaDe(id),ids=Object.keys(LABS),sig=ids[ids.indexOf(id)+1],M=bom(L.fault?L.start:L.reto?[]:refParts(L));
+  const n=el(`<div class="step lab-page"><div class="lhead"><h1>${esc(L.title)}</h1><p>${t?`<a href="#leccion-${t.id}">Tema ${t.id}: ${esc(t.title)}</a>`:""}<a href="#laboratorio">Todos los montajes</a></p></div></div>`);
+  n.append(labNode(id));
+  if(M.length)n.append(el(`<details class="bom"><summary>Materiales para armarlo de verdad</summary><ul>${M.map(([q,k])=>`<li><b>${q}</b> ${esc(k==="Cable"&&q>1?"cables":k)}</li>`).join("")}</ul><p class="note">Además de la protoboard y una fuente de 3,3 V. Cortá la alimentación antes de mover cables.</p></details>`));
+  if(sig)n.append(el(`<div class="nav"><span></span><a class="btn" href="#montaje-${sig}">${esc(LABS[sig].title)} ${ICON.right}</a></div>`));
+  P.append(n)}
+function vGloss(P){P.append(el(`<div><h1>Glosario</h1><p class="lead" style="margin:10px 0 22px">En las lecciones, tocá cualquier palabra subrayada con puntos para ver su definición.</p><dl class="gl">${[...GLOSARIO].sort((a,b)=>a[0].localeCompare(b[0],"es")).map(([t,d,a])=>`<div tabindex="-1" id="term-${GLOSARIO.findIndex(x=>x[0]===t)}" data-alias="${esc((a||[]).join(" "))}"><dt>${esc(t)}${GT.has(gk(t))?` <a href="#leccion-${GT.get(gk(t))}">tema ${GT.get(gk(t))}</a>`:""}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl></div>`));filtroLista(P,"Filtrar términos y definiciones")}
 function vNotes(P){const N=TEMAS.filter(t=>S.notes[t.id]?.trim()),B=TEMAS.filter(t=>S.bm.includes(t.id));
   const n=el(`<div><h1>Apuntes y favoritos</h1><section class="sec"><h2>Favoritos</h2>${B.length?`<div class="list">${B.map(t=>`<a href="#leccion-${t.id}"><span>${esc(t.title)}</span><small>${t.id}</small></a>`).join("")}</div>`:'<p class="lead">Marcá un tema con la estrella de arriba para tenerlo a mano acá.</p>'}</section><section class="sec"><h2>Apuntes</h2>${N.length?N.map(t=>`<div class="wid"><h3><a href="#leccion-${t.id}">${esc(t.title)}</a></h3><p style="white-space:pre-wrap;max-width:70ch">${esc(S.notes[t.id])}</p></div>`).join("")+'<div class="row"><button class="btn" type="button">Copiar todos los apuntes</button></div>':'<p class="lead">Desde cualquier tema, abrí el cuaderno de arriba y escribí con tus palabras. Se guarda solo.</p>'}</section></div>`);
   const b=$(".btn",n);if(b)b.onclick=()=>copy(N.map(t=>`## ${t.id}. ${t.title}\n\n${S.notes[t.id]}`).join("\n\n"));P.append(n)}
@@ -221,11 +246,14 @@ const copy=async t=>{try{await navigator.clipboard.writeText(t);toast("Copiado a
 function vConf(P){
   const n=el(`<div><h1>Ajustes</h1><section class="sec"><h2>Llevar tu progreso a otro navegador</h2><p>El progreso, los apuntes y los montajes se guardan solo en este navegador. Copiá este texto y pegalo en el otro.</p><textarea id="exp" readonly aria-label="Tu progreso en texto">${esc(JSON.stringify(S))}</textarea><div class="row"><button class="btn pri" type="button" data-a="copy">Copiar mi progreso</button></div></section>
   <section class="sec"><h2>Traer progreso</h2><p>Acepta un texto exportado desde esta página o el de la versión anterior del curso. Para sacarlo de la versión anterior, abrila donde venías estudiando, abrí la consola del navegador (F12) y ejecutá:</p><pre><code>copy(localStorage.getItem("sintetizador-estudio-v2"))</code></pre><textarea id="imp" placeholder="Pegá acá el texto" aria-label="Progreso a importar"></textarea><div class="row"><button class="btn" type="button" data-a="imp">Importar</button></div></section>
+  <section class="sec"><h2>Teclado</h2><p>Casi todo se puede hacer sin mouse.</p><div class="row"><button class="btn" type="button" data-a="keys">Ver los atajos</button></div></section>
   <section class="sec"><h2>Empezar de cero</h2><p>Borra temas confirmados, evaluaciones, repasos, apuntes y montajes de este navegador.</p><div class="row"><button class="btn" type="button" data-a="wipe">Borrar todo mi progreso</button></div></section></div>`);
-  let arm=false;n.onclick=e=>{const b=e.target.closest("[data-a]"),a=b?.dataset.a;if(a==="copy")copy($("#exp",n).value);
+  let arm=false;n.onclick=e=>{const b=e.target.closest("[data-a]"),a=b?.dataset.a;if(a==="keys")atajos();if(a==="copy")copy($("#exp",n).value);
     if(a==="imp"){try{const o=JSON.parse($("#imp",n).value);if(typeof o!=="object"||!o||!(Array.isArray(o.done)||o.v===3))throw 0;S=migrate(o);$("#vol").value=S.vol;Snd.setVol(S.vol);save();applyTheme();toast(`Progreso importado: ${nDone()} temas confirmados.`);location.hash="inicio"}catch{toast("Ese texto no es un progreso válido. Copialo entero, desde la primera llave hasta la última.")}}
     if(a==="wipe"){if(!arm){arm=true;b.textContent="Confirmar: borrar todo";return}S=migrate({done:[],theme:S.theme});S.last=1;$("#vol").value=S.vol;Snd.setVol(S.vol);save();toast("Progreso borrado.");location.hash="inicio"}};P.append(n)}
 
+const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["/","Buscar tema o término"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
+function atajos(){$("dialog.keys")?.remove();const d=el(`<dialog class="keys"><header><h2>Atajos de teclado</h2><button class="cl" type="button" aria-label="Cerrar">${ICON.x}</button></header><dl>${ATAJOS.map(([k,t])=>`<div><dt>${k}</dt><dd>${t}</dd></div>`).join("")}</dl></dialog>`);$(".cl",d).onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
 /* ---- eventos globales ---- */
 function applyTheme(){const t=S.theme||document.documentElement.dataset.theme;document.documentElement.dataset.theme=t}
 $("#menu").innerHTML=ICON.menu;$("#nt").innerHTML=ICON.note;$("#th").innerHTML=ICON.sun;$("#volic").innerHTML=ICON.vol;
@@ -242,7 +270,8 @@ $("#side").addEventListener("click",e=>{
 });
 $("#nav").onclick=e=>{const b=e.target.closest("[data-m]");if(b){const i=+b.dataset.m;open.has(i)?open.delete(i):open.add(i);side()}};
 document.addEventListener("click",e=>{const t=e.target.closest(".tm"),p=$(".pop");if(p)p.remove();if(!t||p?.dataset.g===t.dataset.g)return;const g=GL.get(t.dataset.g),r=t.getBoundingClientRect(),n=el(`<div class="pop" role="tooltip" data-g="${t.dataset.g}"><b>${esc(g[0])}</b><br>${esc(g[1])}</div>`);document.body.append(n);n.style.left=clamp(r.left,8,innerWidth-n.offsetWidth-8)+"px";n.style.top=(r.bottom+n.offsetHeight+12>innerHeight?r.top-n.offsetHeight-8:r.bottom+8)+"px"});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){$(".pop")?.remove();$(".draw")?.remove();closeSide()}if(e.defaultPrevented||$("#side").classList.contains("open")||page!=="leccion"||e.altKey||e.ctrlKey||e.metaKey||e.target.closest("input,textarea,select,.bsvg,.seg,[contenteditable]"))return;if(e.key==="ArrowRight")move(1);if(e.key==="ArrowLeft")move(-1)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){$(".pop")?.remove();$(".draw")?.remove();closeSide()}if(!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest("input,textarea,select,[contenteditable]")&&!$("dialog[open]")){if(e.key==="/"){e.preventDefault();if(getComputedStyle($("#menu")).display!=="none")$("#menu").click();$("#search").focus();return}if(e.key==="?"){e.preventDefault();atajos();return}}
+  if(e.defaultPrevented||$("dialog[open]")||$("#side").classList.contains("open")||page!=="leccion"||e.altKey||e.ctrlKey||e.metaKey||e.target.closest("input,textarea,select,.bsvg,.seg,[contenteditable]"))return;if(e.key==="ArrowRight")move(1);if(e.key==="ArrowLeft")move(-1)});
 addEventListener("scroll",()=>$(".pop")?.remove(),{passive:true});addEventListener("resize",()=>$$(".wid").forEach(n=>n.redraw&&n.redraw()));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)Snd.stop()});
 addEventListener("hashchange",go);applyTheme();go();

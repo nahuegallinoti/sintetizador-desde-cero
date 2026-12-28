@@ -32,16 +32,17 @@ function screen(cv,o){
   c.lineWidth=1;c.strokeStyle="#26323c";c.beginPath();for(let i=0;i<=10;i++){const x=Math.round(L+pw*i/10)+.5;c.moveTo(x,T);c.lineTo(x,T+ph)}
   const ticks=o.ticks||[0,1.65,3.3];for(const v of ticks){const y=Math.round(Y(v))+.5;c.moveTo(L,y);c.lineTo(L+pw,y)}c.stroke();
   c.font="12px 'Atkinson Hyperlegible',system-ui,sans-serif";c.fillStyle="#9fb0bd";
-  if(!o.noAxis){c.textAlign="right";c.textBaseline="middle";for(const v of ticks)c.fillText((+v.toFixed(2)).toLocaleString("es")+(o.unit??" V"),L-5,Y(v));
+  if(!o.noAxis){c.textAlign="right";c.textBaseline="middle";ticks.forEach((v,i)=>{if(i%(o.every||1)===0)c.fillText((+v.toFixed(2)).toLocaleString("es")+(o.unit??" V"),L-5,Y(v))});
     c.textBaseline="alphabetic";c.textAlign="left";const f=o.tf||(t=>fmt(t,"s"));c.fillText(o.xl0??(o.live?"−"+f(t1-t0):f(t0)),L,h-7);c.textAlign="right";c.fillText(o.xl1??(o.live?"ahora":f(t1)),w-R,h-7)}
   for(const m of o.marks||[]){c.strokeStyle=m.color||"#6d7f8c";c.setLineDash([4,4]);c.beginPath();if(m.v!==undefined){c.moveTo(L,Y(m.v));c.lineTo(L+pw,Y(m.v))}else{c.moveTo(X(m.t),T);c.lineTo(X(m.t),T+ph)}c.stroke();c.setLineDash([]);
     if(m.l){c.fillStyle="#b9c7d1";c.textAlign="right";if(m.v!==undefined)c.fillText(m.l,L+pw-4,Y(m.v)-5);else{const near=X(m.t)<L+50;c.textAlign=near?"left":"right";c.fillText(m.l,X(m.t)+(near?5:-4),T+12)}}}
   c.save();c.beginPath();c.rect(L,T-2,pw,ph+4);c.clip();let lx=L;
   o.traces.forEach((t,i)=>{const col=t.color||CH[i];c.strokeStyle=col;c.lineWidth=t.w||2;c.lineJoin="round";c.beginPath();
     if(t.fn){for(let x=0;x<=pw;x+=.75){const v=t.fn(t0+(t1-t0)*x/pw);x?c.lineTo(L+x,Y(v)):c.moveTo(L+x,Y(v))}}
-    else{const n=t.ts.length,st=Math.max(1,Math.floor(n/(pw*3)));let s=false;for(let k=0;k<n;k+=st){const T1=t.ts[k];if(T1<t0-(t1-t0)*.02||T1>t1)continue;s?c.lineTo(X(T1),Y(t.vs[k])):c.moveTo(X(T1),Y(t.vs[k]));s=true}}
+    else{const n=t.ts.length,st=Math.max(1,Math.floor(n/(pw*3)));let s=false;for(let k=0;k<n;k+=st){const T1=t.ts[k];if(T1<t0-(t1-t0)*.02||T1>t1)continue;const y=Y(t.vs[k]-(t.off||0));s?c.lineTo(X(T1),y):c.moveTo(X(T1),y);s=true}}
     if(t.fill){c.lineTo(L+pw,Y(0));c.lineTo(L,Y(0));c.fillStyle=col+"33";c.fill()}
     c.stroke();if(t.dots){c.fillStyle=col;for(const[a,b]of t.dots){c.beginPath();c.arc(X(a),Y(b),3,0,7);c.fill()}}});
+  for(const q of o.labels||[]){c.fillStyle=q.color||"#b9c7d1";c.textAlign="center";c.fillText(q.l,X(q.t),Y(q.v))}
   if(o.cursor!==undefined){c.strokeStyle="#fff";c.lineWidth=1;c.beginPath();c.moveTo(X(o.cursor),T);c.lineTo(X(o.cursor),T+ph);c.stroke()}
   c.restore();
   c.textAlign="left";o.traces.forEach((t,i)=>{if(!t.name)return;c.fillStyle=t.color||CH[i];const line=stack?legend.indexOf(t)*17:0;c.fillRect(lx,11+line,12,4);c.fillStyle="#d5dfe6";c.fillText(t.name,lx+17,17+line,w-lx-22);if(!stack)lx+=c.measureText(t.name).width+34});

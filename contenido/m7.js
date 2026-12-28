@@ -10,7 +10,7 @@ T("De a un módulo por vez",`Armar todo junto y encender es la receta para no sa
 5. Recién entonces, el siguiente.
 
 Si algo falla, el culpable es lo último que agregaste.`),
-T("Lista de compras de la primera versión",`Para la voz analógica:
+T("Lista de compras de la voz analógica",`Con esto armás el montaje que sigue:
 
 - 74HC14 en cápsula DIP-14. Que diga **HC**, no HCT ni LS.
 - Resistencias: 330 Ω, 1 kΩ, 4,7 kΩ, 10 kΩ, 47 kΩ, 100 kΩ.
@@ -20,6 +20,17 @@ T("Lista de compras de la primera versión",`Para la voz analógica:
 - Una fuente de 3,3 V: el pin 3V3 de tu placa ESP32 alcanza para esto.
 
 No compres nada definitivo todavía: primero que funcione en protoboard.`),
+T("Lista de compras de la parte digital",`Para cuando la voz analógica funcione:
+
+- Placa de desarrollo **ESP32-S3 N16R8** con pines soldados.
+- **Raspberry Pi 4** (2 GB alcanzan), microSD de 16 GB o más y fuente USB-C de 5 V y 3 A.
+- Módulo **DAC I²S** con PCM5102A.
+- Potenciómetros lineales de 10 kΩ, uno por parámetro, y condensadores de 100 nF, uno por potenciómetro.
+- Pulsadores, y un diodo 1N4148 por cada uno si van en matriz.
+- Amplificador: PAM8403 si sale del DAC, MAX98357A si querés ir directo de I²S a un altavoz.
+- Cable USB **de datos**.
+
+Pedí uno o dos repuestos de lo barato. Un chip quemado un domingo cuesta una semana de espera.`),
 B("voz","La voz completa, desde la placa vacía","Oscilador con pitch, filtro y salida de línea. Todo lo que aprendiste, en un solo montaje."),
 K("Los módulos y su prueba",[["Alimentación","Da 3,3 V a todos.","Primero siempre.","Medí 3,3 V **en las patas** 14 y 7 del chip, no en el carril."],["Oscilador","Genera la nota.","Segundo: todo lo demás depende de él.","Osciloscopio en la pata 2: cuadrada. En la pata 1: curva entre 1,0 y 1,8 V."],["Filtro","Da el brillo.","Tercero.","A la salida, esquinas redondeadas. Si se ve igual a la entrada, el condensador no llega a masa."],["Salida","Adapta nivel y quita continua.","Último.","Promedio de 0 V, menos de 1 V pico a pico. Recién ahí conectás un amplificador."]]),
 Q("El oscilador funciona. Agregás el filtro y se queda mudo. ¿Dónde buscás?",["En lo que acabás de agregar y su conexión","En la alimentación general","Cambiás el chip"],0,"Probablemente el nodo del filtro toca otra columna y puso la salida en corto."),
@@ -91,7 +102,7 @@ T("Cobre en lugar de cables",`Una **[[PCB]]** (placa de circuito impreso) es una
 - **[[Pad]]**: la zona donde se suelda una pata.
 - **[[Vía]]**: un agujero metalizado que une las dos caras.
 - **Máscara**: la capa de color que aísla y evita puentes de soldadura.
-- **Serigrafía**: las letras.
+- **[[Serigrafía]]**: las letras.
 
 Una protoboard es una PCB genérica. En la tuya, cada tira tiene la forma que necesitás.`,()=>FIG.pcb()),
 I("pista","¿Qué ancho de pista?",`Una pista es una resistencia muy pequeña. Para señales, 0,25 mm sobra. Para alimentar una Raspberry Pi, no.
@@ -103,11 +114,20 @@ T("Colocar antes que trazar",`El 80 % de una buena placa es la **ubicación**. U
 2. Chips, cerca de lo que manejan.
 3. Condensadores de desacoplo, **pegados** a las patas de alimentación.
 4. Lo analógico de un lado, lo digital y la potencia del otro.
-5. Una cara entera de GND, sin cortes. Es la mejora más barata que existe.`),
+5. Una cara entera de GND, sin cortes: el **[[plano de masa]]**. Es la mejora más barata que existe.`),
 K("Decisiones y consecuencias",[["Plano de GND","Una cara de cobre como retorno.","Cada señal vuelve justo por debajo de sí misma: menos ruido.","Con pistas de GND finas y largas, aparece zumbido y los chips fallan de forma intermitente."],["Desacoplo pegado al chip","Entrega energía en nanosegundos.","A pocos milímetros de la pata de alimentación.","A 5 cm, la pista se comporta como una bobina a esas velocidades y el condensador no sirve."],["Separación entre pistas","Evita cortos de fabricación.","0,2 mm o más, según el fabricante.","Por debajo de su mínimo, la placa sale defectuosa. Lo revisa el **[[DRC]]**."],["Agujeros de montaje","Sujetan la placa.","Lejos del cobre, para tornillo M3.","Si el tornillo toca una pista de 3,3 V y la carcasa es metálica, es un corto."]]),
 Q("El DRC no marca errores, pero el potenciómetro no entra en sus agujeros. ¿Qué falló?",["La huella no correspondía al componente real","El esquema","El plano de GND"],0,"Imprimí la placa en papel a escala 1:1 y apoyá los componentes encima **antes** de encargarla. Es el truco que más plata ahorra."),
 P("¿Y si no querés fabricar todavía?","Entre la protoboard y la PCB hay un paso intermedio.","La **placa perforada**: una placa con agujeros a 2,54 mm y un aro de cobre en cada uno. Soldás los componentes y los unís con cable. Existe una versión con las mismas tiras que una protoboard: pasás el circuito agujero por agujero. Ideal para la primera versión permanente."),
 R("El cálculo de pista usa una fórmula empírica de 1998, para pista exterior de 35 µm.","El resultado real depende del plano de cobre cercano, la ventilación y el espesor. Es una guía conservadora: si te da justo, hacela más ancha."),
+T("Del diseño a la fábrica",`El fabricante no recibe tu proyecto de KiCad sino **[[gerber|archivos Gerber]]**: un dibujo por capa, más un archivo con la posición y el diámetro de cada agujero.
+
+1. Corré el DRC por última vez y actualizá el relleno de las zonas de GND.
+2. En el editor de PCB, *File → Fabrication Outputs → Gerbers*. Capas: cobre, máscara y serigrafía de las dos caras, más **Edge.Cuts**, que es el contorno. Sin ella no saben dónde cortar.
+3. En la misma ventana, *Generate Drill Files*.
+4. Abrí todo en el **visor de Gerber** y miralo como si fuera de otro: contorno cerrado, agujeros sobre sus pads, textos legibles.
+5. Comprimilo en un zip y subilo.
+
+Para una primera placa alcanzan los valores por defecto: 2 capas, 1,6 mm de espesor, cobre de 35 µm. El pedido mínimo suele ser de cinco unidades, así que contá con repuestos para equivocarte.`),
 Y(null,`Una placa por función (voz analógica, panel, alimentación) unidas por conectores es más fácil de corregir que una sola con todo.`)],
 ev:[O("¿Qué hace una vía?",["Une una pista de una cara con la otra","Sujeta la placa","Filtra ruido"],0,"Es un agujero metalizado."),O("¿Dónde va el condensador de desacoplo?",["Lo más cerca posible de la alimentación del chip","En el borde de la placa","Junto al conector de audio"],0,"La distancia lo inutiliza.")]};
 
@@ -124,7 +144,10 @@ T("El gesto, en cuatro segundos",`1. Punta limpia y estañada, entre 330 y 370 �
 4. Retirá primero el estaño, después el soldador. **No muevas nada** hasta que solidifique.
 
 Para empezar: aleación 60/40 o 63/37 de 0,8 mm es la más fácil, pero contiene plomo. Sin plomo, SAC305, pide unos 30 °C más.`),
-{k:"real",t:"Seguridad",a:"No hay simulación posible para esto: el pulso se aprende con la mano. Comprá un kit de práctica barato y arruinalo con tranquilidad.",b:"- **Gafas**: al cortar patas, los trozos saltan.\n\n- **Ventilación**: el humo es del flux e irrita. No lo respires.\n\n- **Manos**: la punta está a más de 300 °C. El soldador va siempre a su soporte. Si se cae, **no lo atajes**.\n\n- **Lavate las manos** después de usar estaño con plomo, antes de comer."},
+{k:"real",t:"Seguridad",a:"La práctica anterior enseña el orden y los tiempos. El pulso se aprende con la mano: comprá un kit de práctica barato y arruinalo con tranquilidad.",b:"- **Gafas**: al cortar patas, los trozos saltan.\n\n- **Ventilación**: el humo es del flux e irrita. No lo respires.\n\n- **Manos**: la punta está a más de 300 °C. El soldador va siempre a su soporte. Si se cae, **no lo atajes**.\n\n- **Lavate las manos** después de usar estaño con plomo, antes de comer."},
+I("soldador","Practicá el orden",`Dos manos, dos botones. Mirá la temperatura antes de acercar el estaño y soltá en el orden correcto.
+
+Equivocate a propósito: estaño antes de tiempo, demasiado, o quedarte diez segundos. Cada error tiene su nombre.`),
 T("El orden",`Primero lo más bajo: resistencias y diodos. Después zócalos y condensadores cerámicos. Al final electrolíticos, conectores y potenciómetros. Así la placa apoya plana al darla vuelta.
 
 **Soldá un zócalo, no el chip.** Si el 74HC14 se quema, lo cambiás en diez segundos. Y prestá atención a la polaridad de LED, diodos, electrolíticos y a la muesca del chip: desoldar es mucho más difícil que soldar.`),
@@ -146,6 +169,11 @@ T("De 5 V a 3,3 V",`Un **[[regulador]]** mantiene un voltaje fijo aunque cambie 
 
 Para la parte analógica conviene un lineal propio, alimentado desde los mismos 5 V. Así el ruido del ESP32 no entra por la alimentación.`),
 {k:"q",t:"Hacé la cuenta",...N("Un regulador lineal baja de 5 a 3,3 V con 300 mA. ¿Cuántos vatios disipa?",.51,"W","1,7 V × 0,3 A = 0,51 W. Se pone caliente: necesita cobre alrededor.",.03)},
+T("Si ponés tu propio conector USB-C",`El conector de tu placa tiene dos pines pensados para negociar: **CC1** y **CC2**. Cada uno necesita una resistencia de **5,1 kΩ a GND**. Con eso el cargador entiende que hay algo que alimentar y entrega 5 V.
+
+Si las olvidás, funciona con un cable USB-A a USB-C y queda muerto con uno USB-C a USB-C. Es uno de los errores más repetidos en placas caseras.
+
+Después del conector: un **fusible rearmable**, un electrolítico de 100 µF para los picos lentos y 100 nF para los rápidos. Recién ahí se reparte a cada rama.`),
 T("Volver sin molestar",`La corriente que sale tiene que volver por GND, y ese camino tiene resistencia. Si el audio comparte retorno con la Raspberry Pi, cada consumo de la Pi genera milivoltios que se **suman a la señal**.
 
 La solución: un punto común, y que cada bloque vuelva a él por su propio camino. Se llama **masa en estrella**.
@@ -201,7 +229,7 @@ Trenzá cada señal con GND, o usá cable plano alternando señal y masa. Para e
 K("Decisiones y consecuencias",[["Alimentación encadenada","Reparte 3,3 V y GND entre todas.","Ahorra cables y la corriente es mínima: 0,33 mA cada una.","Si se corta al principio de la cadena, fallan todas las que siguen: es una pista para diagnosticar."],["Holgura del cable","Evita que tire de la soldadura.","Un par de centímetros de más y una brida.","Tirante, se corta justo donde termina el estaño: ahí el cable es rígido y se quiebra."],["Etiquetas","Dicen a qué pin va cada cable.","En los dos extremos.","Sin ellas, volver a armar lleva una tarde."]]),
 Q("Al girar todas las perillas de la 5 a la 8 no pasa nada; de la 1 a la 4, sí. ¿Qué revisás?",["El tramo de alimentación entre la 4 y la 5","El ADC","El firmware"],0,"Un corte en la cadena deja sin 3,3 V o sin GND a todo lo que viene después."),
 P("Una perilla gira al revés","Subís el volumen y baja. ¿Hay que desoldar?","Los extremos quedaron invertidos. Podés intercambiar los dos cables, o cambiar una línea en el firmware: `x = 1 - x`. Las dos son correctas; anotá cuál elegiste."),
-Y(0,`Codificadores rotativos en lugar de potenciómetros es una mejora interesante para más adelante: giran sin fin y el valor lo guarda el software, así que al cambiar de sonido la perilla nunca queda “en otra posición”.`)],
+Y(0,`Una buena combinación para la segunda versión: potenciómetros para lo que se toca todo el tiempo (pitch, cutoff, volumen) y codificadores rotativos para los menús y los sonidos guardados.`)],
 ev:[O("¿Quién debe soportar la fuerza de la mano?",["La tuerca y el panel","La soldadura","El cable"],0,"La unión eléctrica no es estructural."),N("Seis potenciómetros de 10 kΩ en paralelo a 3,3 V. ¿Cuántos miliamperios en total?",1.98,"mA","6 × 0,33 = 1,98 mA. Insignificante.",.03)]};
 
 LEC[59]={steps:[
@@ -219,7 +247,10 @@ T("Buscar fallas como en software",`Es una **bisección**. La señal recorre una
 - ¿Está mal? Está antes.
 
 Con cuatro mediciones ubicás la falla entre dieciséis etapas. Y como en cualquier depuración: **una sola cosa por vez**, y anotá lo que probás.`),
-BB([["falla_led","LED"],["falla_corto","Cortocircuito"],["falla_osc","Oscilador"],["falla_filtro","Filtro"]],"Reparaciones","Cuatro circuitos averiados. Tenés multímetro, osciloscopio y todo lo que aprendiste. Resistí la tentación de la pista."),
+I("biseccion","Encontrala en tres mediciones",`Ocho etapas, una rota. Medir de a una desde el principio puede llevarte siete intentos. Partiendo por la mitad, tres alcanzan siempre.
+
+Es una búsqueda binaria: la misma que harías para encontrar el commit que rompió algo.`),
+BB([["falla_led","LED"],["falla_corto","Cortocircuito"],["falla_boton","Botón"],["falla_chip","Chip"],["falla_osc","Oscilador"],["falla_filtro","Filtro"]],"Reparaciones","Seis circuitos averiados. Tenés multímetro, osciloscopio y todo lo que aprendiste. Resistí la tentación de la pista."),
 Q("No sale sonido. En la entrada del filtro hay señal; en su salida, 0 V constantes. ¿Qué sospechás?",["El nodo de salida del filtro está en corto a GND","El oscilador","El amplificador"],0,"Antes hay señal, después no: la falla está en el filtro o en lo que cuelga de él."),
 T("Calibrar",`Ningún instrumento sale exacto. Lo que se mide y se corrige:
 

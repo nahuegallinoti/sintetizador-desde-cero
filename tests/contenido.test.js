@@ -1,7 +1,7 @@
 // Integridad del contenido: enlaces al glosario, esquemas, montajes, preguntas
 const fs=require("fs"),vm=require("vm"),path=require("path"),R=path.join(__dirname,"..");
 let src=["js/esquemas-def.js","contenido/temas.js","contenido/glosario.js",...[1,2,3,4,5,6,7].map(i=>`contenido/m${i}.js`),"contenido/dudas.js"].map(f=>fs.readFileSync(path.join(R,f),"utf8")).join("\n");
-const wid=fs.readFileSync(path.join(R,"js/interactivos.js"),"utf8"),figs=fs.readFileSync(path.join(R,"js/figuras.js"),"utf8"),LABS=require("../js/montajes.js");
+const wid=["js/interactivos.js","js/interactivos-extra.js"].map(f=>fs.readFileSync(path.join(R,f),"utf8")).join("\n"),figs=fs.readFileSync(path.join(R,"js/figuras.js"),"utf8"),LABS=require("../js/montajes.js");
 const c={fmt:()=>"",Motor:{}};vm.createContext(c);vm.runInContext(src+"\nthis.X={LEC,TEMAS,GLOSARIO,ESQ,DUDAS,MODULOS}",c);const{LEC,TEMAS,GLOSARIO,ESQ,MODULOS}=c.X;
 let bad=0;const err=m=>{bad++;console.log("MAL  "+m)},k=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const G=new Set(GLOSARIO.flatMap(([t,,a])=>[t,...(a||[])]).map(k));let words=0,nq=0;const used=new Set;

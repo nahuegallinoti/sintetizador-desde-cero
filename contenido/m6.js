@@ -28,6 +28,22 @@ T("Por dónde sale el sonido",`De peor a mejor:
 - **DAC I²S** en los pines: GPIO 18 (BCLK), 19 (LRCK) y 21 (datos). Menos latencia y mejor sonido.
 
 Empezá con lo que tengas. Cambiar la salida no afecta al motor.`),
+C("Conectar un DAC I²S","Un módulo con PCM5102A necesita cinco cables. Conectalo con la Pi apagada.",`
+# DAC          Raspberry Pi 4
+# VIN    ->    3,3 V o 5 V, según el módulo (pin 1 o pin 2)
+# GND    ->    GND            (pin 6)
+# BCK    ->    GPIO18         (pin 12)
+# LCK    ->    GPIO19         (pin 35)
+# DIN    ->    GPIO21         (pin 40)
+# SCK    ->    GND: el chip genera su propio reloj
+
+sudo nano /boot/firmware/config.txt
+#   dejar esta línea así:       dtparam=audio=off
+#   agregar al final:           dtoverlay=hifiberry-dac
+sudo reboot
+
+aplay -l                              # debe aparecer snd_rpi_hifiberry_dac
+speaker-test -c 2 -t sine -f 440      # un La en cada canal; Ctrl+C para salir`,"El nombre `hifiberry-dac` despista: es el controlador genérico para DAC sin configuración, y sirve para casi cualquier PCM5102A. Si `aplay -l` lo muestra pero no se oye nada, revisá que SCK esté a GND y que BCK y LCK no estén cruzados."),
 Q("La Pi se reinicia cuando conectás la pantalla y el ESP32. ¿Primera sospecha?",["Alimentación insuficiente","Un error en el código Python","La tarjeta es muy grande"],0,"Los consumos se suman. Verificá la fuente, el cable y el límite de 1,2 A de los USB."),
 P("Apagar bien","Tu instrumento va a tener un interruptor. ¿Podés cortar la energía sin más?","La tarjeta puede estar escribiendo y corromperse. Dos caminos: un botón que ejecute el apagado y espere, o el **sistema de archivos superpuesto** de solo lectura (en `raspi-config`), que permite cortar cuando quieras. Para un instrumento, lo segundo es mejor."),
 Y(1,`La Pi va a generar varias voces, filtros, envolventes y efectos, y va a mostrar la interfaz. El ESP32 le cuenta qué hacen tus manos.`)],
@@ -121,13 +137,13 @@ LEC[47]={steps:[
 T("Una foto cada tanto",`El sonido digital es una lista de números. **[[Muestreo|Muestrear]]** es medir (o calcular) la señal a intervalos regulares.
 
 - **Frecuencia de muestreo**: cuántas por segundo. 48 000 es estándar.
-- **Profundidad de bits**: cuántos niveles distintos. Con 16 bits, 65 536.
+- **Profundidad de bits**: cuántos niveles distintos. Con 16 bits, 65 536. Cada bit agrega unos 6 dB entre el sonido más fuerte y el ruido de fondo: 16 bits dan unos 96 dB.
 
 El DAC recorre la lista y reconstruye el voltaje.`),
-I("muestreo","Rompelo con el oído",`Bajá los bits: aparece un siseo áspero, el error de redondeo o **cuantización**.
+I("muestreo","Rompelo con el oído",`Bajá los bits: aparece un siseo áspero, el error de redondeo o **[[cuantización]]**.
 
 Bajá la frecuencia de muestreo a 6 kHz y subí la señal por encima de 3 kHz: el tono que oís **empieza a bajar**. Es [[aliasing]].`),
-T("El límite de Nyquist",`Una frecuencia de muestreo fs solo puede representar señales **por debajo de fs ÷ 2**. A 48 kHz, hasta 24 kHz.
+T("El límite de Nyquist",`Una frecuencia de muestreo fs solo puede representar señales **por debajo de fs ÷ 2**, el límite de **[[Nyquist]]**. A 48 kHz, hasta 24 kHz.
 
 Lo que pasa de ahí no desaparece: se **refleja** hacia abajo y suena como una nota que nadie tocó. Es el efecto de las ruedas que parecen girar al revés en una película.
 
@@ -139,6 +155,19 @@ T("De a bloques",`Pedirle a Linux que calcule una muestra cada 21 microsegundos 
 
 128 ÷ 48 000 = 2,67 ms. Ese es tu plazo: si el cálculo tarda más, el DAC se queda sin datos y se oye un corte. Se llama **[[xrun]]**.`),
 Q("Se oyen cortes al tocar muchas notas. ¿Qué probás primero?",["Agrandar el bloque o simplificar el cálculo","Subir la frecuencia de muestreo","Bajar el volumen"],0,"Más margen por bloque, a cambio de un poco más de latencia. Subir la tasa empeora el problema."),
+C("Que Linux no te interrumpa","Tres ajustes que cambian más que cualquier optimización del código.",`
+# 1. Permiso para pedir prioridad de tiempo real
+sudo usermod -aG audio $USER
+sudo tee /etc/security/limits.d/audio.conf <<'FIN'
+@audio  -  rtprio   95
+@audio  -  memlock  unlimited
+FIN
+
+# 2. El procesador siempre a máxima velocidad (vuelve a la normalidad al reiniciar)
+echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor
+
+# 3. Cerrar sesión, volver a entrar y comprobar
+ulimit -r        # tiene que decir 95`,"Con eso, el hilo de audio puede pasar delante del resto. Aun así, dentro del callback no se lee la red, no se escribe en disco y no se imprime en pantalla."),
 R("La demostración reproduce los escalones sin filtro de reconstrucción, para que se oigan.","Un DAC de audio incluye ese filtro y entrega una curva suave que pasa por las muestras. La idea de que el audio digital “suena a escalones” no es cierta con una conversión correcta."),
 Y(1,`Tu motor va a trabajar a 48 kHz, en bloques de 64 a 256 muestras y con números de coma flotante por dentro. Recién se convierte a 16 o 24 bits al salir.`)],
 ev:[N("Un bloque de 256 muestras a 48 kHz, ¿cuántos milisegundos dura?",5.33,"ms","256 ÷ 48 000 = 5,33 ms.",.02),O("¿Qué es el aliasing?",["Frecuencias por encima de la mitad de la tasa que reaparecen más graves","Ruido por tener pocos bits","Un corte por falta de CPU"],0,"El segundo es cuantización y el tercero, un xrun.")]};
@@ -194,9 +223,61 @@ T("El filtro, en digital",`Un RC paso bajo es una línea por muestra:
 
 con a = 1 − e^(−2π fc ÷ SR). Es la misma que usaste para suavizar la perilla.
 
-El filtro resonante típico de un sintetizador es el *state variable filter*. Son unas diez líneas, y conviene escribirlas en un lenguaje compilado: un bucle por muestra en Python es demasiado lento.`),
+Le faltan pendiente y resonancia. El que se usa en un sintetizador es el **filtro de estado variable**: dos integradores realimentados, unas diez líneas de código. Lo vas a ver completo más adelante en esta lección, en C++, porque un bucle por muestra en Python es demasiado lento.`),
 I("ondas","Compará las formas","Estas ondas están construidas con armónicos limitados, sin aliasing. Es lo que tu motor debería lograr.",{s:"sierra",f:220}),
-Q("Tu sierra ingenua suena sucia en las notas agudas. ¿Qué es?",["Aliasing: los armónicos por encima de 24 kHz se reflejan","Falta de bits","El DAC está roto"],0,"Se corrige suavizando el salto con **PolyBLEP**, unas pocas líneas, o con tablas de onda por octava."),
+Q("Tu sierra ingenua suena sucia en las notas agudas. ¿Qué es?",["Aliasing: los armónicos por encima de 24 kHz se reflejan","Falta de bits","El DAC está roto"],0,"Se corrige redondeando el salto con **[[PolyBLEP]]**, unas pocas líneas, o con tablas de onda por octava."),
+I("polyblep","Mirá la suciedad",`Una sierra digital salta de +1 a −1 de una muestra a la siguiente. Ese salto contiene armónicos infinitos, y los que pasan de 24 kHz se reflejan.
+
+En notas graves casi no se nota. Subí por encima de 1 kHz y compará **Ingenua** con **PolyBLEP**: las líneas rojas bajan unos 15 dB. No desaparecen, pero dejan de molestar.
+
+La versión **Ideal** suma los armónicos de a uno. Perfecta, y mucho más cara de calcular.`),
+C("PolyBLEP y un filtro resonante, en C++","Las dos piezas que faltaban para pasar el motor a un lenguaje compilado. Los números son `float`; `sr` es la frecuencia de muestreo.",`
+// Redondea el salto en la muestra anterior y en la posterior
+float blep(float fase, float inc) {
+  if (fase < inc)     { float t = fase / inc;       return t + t - t*t - 1; }
+  if (fase > 1 - inc) { float t = (fase - 1) / inc; return t*t + t + t + 1; }
+  return 0;
+}
+
+float sierra(float& fase, float f, float sr) {
+  float inc = f / sr;
+  float y = 2 * fase - 1 - blep(fase, inc);
+  fase += inc;
+  if (fase >= 1) fase -= 1;
+  return y;
+}
+
+// Filtro de estado variable: 12 dB por octava, con resonancia
+struct Filtro {
+  float k, a1, a2, a3, s1 = 0, s2 = 0;
+  void ajustar(float fc, float res, float sr) {   // res: de 0 a 0,98
+    float g = tanf(float(M_PI) * fc / sr);
+    k  = 2 - 2 * res;
+    a1 = 1 / (1 + g * (g + k));
+    a2 = g * a1;
+    a3 = g * a2;
+  }
+  float procesar(float x) {
+    float v3 = x - s2;
+    float v1 = a1 * s1 + a2 * v3;                 // paso banda
+    float v2 = s2 + a2 * s1 + a3 * v3;            // paso bajo
+    s1 = 2 * v1 - s1;
+    s2 = 2 * v2 - s2;
+    return v2;                                    // paso alto: x - k * v1 - v2
+  }
+};`,"El filtro guarda dos números, `s1` y `s2`: son el equivalente a la carga de dos condensadores. Es estable con cualquier corte por debajo de fs ÷ 2, incluso si lo movés en cada muestra."),
+T("Más de una nota a la vez",`Un acorde necesita varias **voces**: copias completas de oscilador, filtro y envolvente, una por nota. La cantidad de voces es la **[[polifonía]]**.
+
+El motor las reparte. Al llegar una nota:
+
+1. Busca una voz **libre** y se la asigna.
+2. Si no hay, **roba** una. Lo habitual es elegir primero una que ya esté en release, y si no, la más vieja.
+3. Antes de reusarla la apaga en unos milisegundos, para que no haga clic.
+
+Ocho voces alcanzan para dos manos. Más voces es más cálculo por bloque, y el plazo sigue siendo el mismo.`),
+I("polifonia","Repartir las voces",`Tocá con el mouse, con los dedos o con el teclado: la fila de la **A** a la Ñ son las blancas.
+
+Mantené **Seis notas** con cuatro voces y mirá cuál pierde su lugar. Después elegí **Ignorar la nota nueva** y compará qué molesta menos al tocar.`,null,true),
 T("Cuándo dejar Python",`Python con NumPy alcanza para aprender y para unas pocas voces. Cuando quieras filtros por muestra, ocho voces y bloques de 64, pasá el motor a:
 
 - **C++** con RtAudio o JACK: control total.
@@ -240,6 +321,11 @@ void perilla(uint8_t valor) {
   MIDI.controlChange(74, valor, 1);          // cutoff
 }
 void loop() { /* leer teclas y perillas como antes */ }`,"Requiere la versión 3 del entorno Arduino para ESP32 y elegir “USB-OTG (TinyUSB)” como modo USB. Con esto, tu panel también controla cualquier programa de música."),
+T("MIDI con cable propio",`Los equipos sin USB usan el conector MIDI original, de cinco patas, o su versión de 3,5 mm (TRS). Eléctricamente es una **UART a 31 250 [[baudios]]**: lo mismo de la lección 44, con otra velocidad.
+
+Hay una diferencia importante: la entrada MIDI está **aislada con luz**. El mensaje enciende un LED dentro de un [[optoacoplador]] (6N138 o H11L1) y del otro lado un fototransistor lo lee. Los dos equipos no comparten masa, así que no se forma un bucle ni se contagia ruido.
+
+No conectes un cable MIDI directo a un pin RX: falta el optoacoplador y los niveles no corresponden.`),
 P("127 pasos no siempre alcanzan","Girás el cutoff despacio y se oyen escalones, como una cremallera. ¿Por qué?","Un control MIDI tiene 128 valores. En un barrido de seis octavas, cada paso es más de medio semitono. Se resuelve en el motor: en vez de saltar al valor nuevo, se desliza hacia él en unos 10 ms. El mismo filtro de un polo, otra vez."),
 Y(0,`Reemplazar tu protocolo de texto por MIDI te da compatibilidad con todo el mundo musical. Conservá el texto como modo de depuración.`)],
 ev:[O("Una nota queda sonando sin parar. ¿Qué mensaje se perdió?",["Note Off","Note On","Control Change"],0,"Es una nota colgada."),N("¿Cuántos semitonos hay entre las notas MIDI 60 y 72?",12,"","Una octava.",.01)]};
@@ -247,12 +333,12 @@ ev:[O("Una nota queda sonando sin parar. ¿Qué mensaje se perdió?",["Note Off"
 LEC[50]={steps:[
 T("Una máquina que toca sola",`Un **[[secuenciador]]** recorre una lista de pasos a velocidad constante y dispara los que están marcados. El estándar es una cuadrícula de 16.
 
-El tempo se mide en **BPM**, pulsos por minuto. Con corcheas, dos pasos por pulso:
+El tempo se mide en **BPM**, pulsos por minuto. Cada pulso es una negra y se divide en cuatro semicorcheas:
 
-{{paso = 60 ÷ BPM ÷ 2}}
+{{paso = 60 ÷ BPM ÷ 4}}
 
-A 120 BPM, 250 ms por paso.`),
-I("secuenciador","Armá un patrón",`Marcá pasos, cambiá el tempo y el filtro mientras suena.
+A 120 BPM, 125 ms por paso. Los 16 pasos son un compás de cuatro negras.`),
+I("secuenciador","Armá un patrón",`Marcá pasos, cambiá el tempo y el filtro mientras suena. **Swing** atrasa los pasos pares: es lo que hace que una máquina deje de sonar a máquina.
 
 Después elegí el **reloj de la interfaz, bloqueada**: mismo patrón, pero cada nota la dispara un código que a veces llega tarde. El oído detecta desvíos de unos 10 ms.`,null,true),
 T("Quién manda en el tiempo",`La única fuente de tiempo confiable es el **flujo de audio**. A 48 kHz el DAC consume unas 48 000 muestras por segundo según su reloj físico.
@@ -263,12 +349,13 @@ La arquitectura que funciona:
 - **Interfaz**: dibuja y recibe toques. Puede atrasarse.
 - **Entre los dos**: una cola de mensajes sin bloqueos.`,()=>FIG.bloques([["Panel e interfaz","pueden demorar"],["Cola de eventos","sin bloqueos"],["Motor de audio","cumple siempre el plazo"],["DAC","marca el reloj"]],2)),
 Q("¿Por qué no usar un temporizador del sistema para cada paso?",["No garantiza el instante y los errores se notan como ritmo irregular","Consume demasiada memoria","No admite 120 BPM"],0,"`setTimeout` y `sleep` prometen “al menos” ese tiempo. Contar muestras permite ubicar cada evento con una resolución de una muestra sin acumular redondeos."),
-C("Contar muestras","La demo usa ocho corcheas. Este ejemplo cuenta dieciséis semicorcheas a 48 kHz. A 120 BPM esperá un paso cada 6000 muestras.",`
+C("Contar muestras","El mismo patrón de 16 semicorcheas, a 48 kHz. A 120 BPM esperá un paso cada 6000 muestras.",`
 from math import ceil
 
 class Reloj:
     def __init__(self, bpm):
-        if bpm <= 0: raise ValueError("El tempo debe ser positivo")\n        self.hasta = 0            # muestras que faltan para el próximo paso
+        if bpm <= 0: raise ValueError("El tempo debe ser positivo")
+        self.hasta = 0            # muestras que faltan para el próximo paso
         self.paso, self.bpm = 0, bpm
 
     def avanzar(self, n, disparar):
@@ -282,5 +369,35 @@ class Reloj:
             i += avance
             self.hasta -= avance`,"`hasta` conserva los decimales. Si redondearas en cada paso, el tempo se iría corriendo a lo largo del tema."),
 {k:"q",t:"Hacé la cuenta",...N("A 125 BPM, ¿cuántos milisegundos dura una semicorchea (cuatro por pulso)?",120,"ms","60 000 ÷ 125 ÷ 4 = 120 ms.",.01)},
+T("Tocar junto con otros equipos",`Para que dos máquinas vayan juntas, una manda el pulso y las demás lo siguen. En MIDI ese pulso, el [[reloj MIDI]], es un mensaje de un solo byte, \`F8\`, que se envía **24 veces por negra**:
+
+{{entre pulsos = 60 ÷ BPM ÷ 24}}
+
+A 120 BPM, uno cada 20,8 ms. Una semicorchea son seis pulsos.
+
+Se acompaña de \`FA\` (empezar), \`FC\` (parar) y \`FB\` (seguir desde donde estaba).
+
+Si tu instrumento **manda**, cuenta muestras y emite los pulsos. Si **obedece**, no salta a cada pulso que llega: promedia varios, porque por USB llegan con algún milisegundo de desorden.`),
+C("Que arranque solo","Un instrumento no se maneja por SSH. Con un servicio de systemd, el motor empieza al encender y se recupera si se cae.",`
+# /etc/systemd/system/sinte.service   (cambiá "pi" por tu usuario)
+[Unit]
+Description=Motor del sintetizador
+After=sound.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/sinte
+ExecStart=/home/pi/sinte/bin/python motor.py
+Restart=always
+RestartSec=2
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target
+
+# Activarlo y ver qué dice:
+#   sudo systemctl enable --now sinte
+#   journalctl -u sinte -f`),
 Y(0,`Ocho o dieciséis botones con LED, pistas independientes y las perillas del panel grabando movimiento por paso. Con tu experiencia en software, este es el terreno donde el instrumento puede volverse realmente propio.`)],
 ev:[O("¿Qué NO debe hacer el código que genera audio?",["Esperar a la interfaz o a la red","Sumar voces","Multiplicar por la envolvente"],0,"Cualquier espera puede hacerle perder el plazo."),O("¿Cuál es el mejor reloj para un secuenciador?",["El conteo de muestras de audio","El refresco de la pantalla","Un `sleep` en un hilo"],0,"Es el único atado al sonido real.")]};

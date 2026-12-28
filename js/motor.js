@@ -157,11 +157,38 @@ class Sim{
 
 /* Paso de integración razonable según las constantes de tiempo del circuito */
 function pickDt(parts){
-  const rs=parts.filter(p=>(p.type==="R"||p.type==="POT")&&p.r>=100).map(p=>p.r),cs=parts.filter(p=>p.type==="C"&&!p.decouple).map(p=>p.c);
-  let dt=1e-3;if(cs.length){dt=Math.min(...cs)*(rs.length?Math.min(...rs):1000)/100}
+  const rs=parts.filter(p=>(p.type==="R"||p.type==="POT")&&p.r>=100).map(p=>p.r),cs=parts.filter(p=>p.type==="C"&&!p.decouple);
+  let dt=1e-3;if(cs.length){dt=Math.min(...cs.map(p=>p.c))*(rs.length?Math.min(...rs):1000)/100}
   for(const p of parts)if(p.f)dt=Math.min(dt,1/p.f/200);
-  if(parts.some(p=>p.type==="INV")&&cs.length)dt=Math.min(dt,1e-5);
+  const inv=parts.filter(p=>p.type==="INV");
+  if(inv.length&&cs.length){
+    // Un oscilador lento (LFO) no necesita pasos de microsegundos: alcanza con 200 por constante de tiempo.
+    const loops=relaxTaus(parts,inv,cs);
+    dt=loops.length?Math.max(Math.min(dt,1e-5),Math.min(1e-3,Math.min(...loops)/200)):Math.min(dt,1e-5);
+  }
   return Math.min(1e-3,Math.max(2e-6,dt));
+}
+/* Constantes de tiempo R·C de cada inversor realimentado: resistencia mínima entre su salida y su entrada */
+function relaxTaus(parts,inv,cs){
+  const up=new Map(),find=x=>{while(up.has(x))x=up.get(x);return x};
+  for(const p of parts)if(p.type==="W"||p.type==="SW"&&p.on){const a=find(p.n[0]),b=find(p.n[1]);if(a!==b)up.set(a,b)}
+  const edges=[];
+  for(const p of parts){
+    if(p.type==="R")edges.push([find(p.n[0]),find(p.n[1]),p.r]);
+    if(p.type==="POT")edges.push([find(p.n[0]),find(p.n[1]),Math.max(1,p.r*p.pos)],[find(p.n[1]),find(p.n[2]),Math.max(1,p.r*(1-p.pos))]);
+  }
+  const rails=new Set(["gnd",...parts.filter(p=>p.type==="V").flatMap(p=>p.n)].map(find)),out=[];
+  for(const p of inv){
+    const from=find(p.n[1]),to=find(p.n[0]),D=new Map([[from,0]]),done=new Set;
+    for(;;){
+      let u=null;for(const[k,v]of D)if(!done.has(k)&&(u===null||v<D.get(u)))u=k;
+      if(u===null)break;done.add(u);if(rails.has(u))continue;
+      for(const[a,b,r]of edges){const w=a===u?b:b===u?a:null;if(w!==null&&D.get(u)+r<(D.get(w)??Infinity))D.set(w,D.get(u)+r)}
+    }
+    const c=cs.filter(q=>q.n.map(find).includes(to)).reduce((s,q)=>s+q.c,0);
+    if(c&&D.get(to)>0)out.push(c*D.get(to));
+  }
+  return out;
 }
 /* Óhmetro: aplica 0,5 V de prueba con 1 kΩ en serie sobre el circuito sin fuentes */
 function ohms(parts,a,b){

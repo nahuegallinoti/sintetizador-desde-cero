@@ -14,6 +14,11 @@ B("paso_alto","Montalo","Solo cambian dos piezas respecto del paso bajo."),
 K("Pieza por pieza",[["Condensador en serie","Transmite los cambios y bloquea lo constante.","Entre la salida del oscilador y el nodo de salida.","Reemplazado por un cable, pasa todo, incluida la continua."],["Resistencia a GND","Devuelve la salida hacia 0 V. Fija el corte junto con C.","Del nodo de salida a GND.","Sin ella, el nodo no tiene camino para asentarse: queda flotando a un voltaje indefinido."]]),
 Q("¿Qué hace un paso alto con un voltaje constante de 2 V?",["En la salida queda 0 V, una vez pasado el transitorio","Lo deja pasar igual","Lo duplica"],0,"Un voltaje constante es “frecuencia cero”, lo más grave que existe. Esa propiedad es el tema que sigue."),
 P("Cuidado con el ESP32","¿Podés conectar esta salida a un pin del ESP32 para medirla?","No directamente. Baja de 0 V, y los pines solo admiten entre 0 y 3,3 V (con un margen de unas décimas). Centrarla no alcanza si la amplitud sigue siendo excesiva. Primero atenuá la señal, bloqueá la continua y polarizá la entrada con un divisor. Comprobá mínimo y máximo en el osciloscopio antes de conectar el pin.\n\nEjemplo ideal con una senoide de 2 V pico a pico centrada en 1,5 V. Oscila entre 0,5 y 2,5 V. Una de 4 V pico a pico con el mismo centro bajaría a −0,5 V y subiría a 3,5 V. Comprobá también los transitorios de encendido."),
+E("polariza","Mover el centro",`Este es el circuito que hace falta. El condensador quita la continua que traiga la señal y dos resistencias iguales la cuelgan de **1,65 V**, justo la mitad del rango. A eso se le llama **[[polarización|polarizar]]**.
+
+Subí la amplitud: mientras quede por debajo de 1,65 V de pico, entra. Por encima, los picos se salen del rango del pin y hay que atenuar **antes** de llegar acá.
+
+Es la misma red que vas a usar a la entrada de un operacional con alimentación única.`),
 Y(2,`Paso alto y paso bajo juntos forman un **paso banda**, que deja solo una franja. Es la base de los efectos tipo wah y de la voz de teléfono.`)],
 ev:[O("En un paso alto RC, ¿dónde va la resistencia?",["Del nodo de salida a GND","En serie con la señal","Entre 3,3 V y la salida"],0,"El que va en serie es el condensador."),O("Filtrás una línea de bajo con un paso alto de corte alto. ¿Cómo suena?",["Delgada, sin cuerpo","Más grave","Igual"],0,"Se pierde la fundamental y quedan los armónicos altos.")]};
 
@@ -69,6 +74,11 @@ K("Pieza por pieza",[["BC547","Deja pasar la corriente del LED cuando la base re
 T("El otro tipo: MOSFET",`Un **[[MOSFET]]** cumple el mismo papel, con una diferencia: su control, la **puerta**, responde a **voltaje** y casi no consume corriente.
 
 Para manejarlo con 3,3 V hay que elegir uno de nivel lógico: que la hoja de datos garantice baja resistencia con Vgs de 2,5 o 3,3 V. Uno común de potencia puede necesitar 10 V.`),
+T("Cargas que devuelven el golpe",`Un relé, un motor o un solenoide son **bobinas**: guardan energía en un campo magnético mientras circula corriente. Cuando el transistor corta de golpe, esa energía tiene que salir, y la bobina genera un pico de decenas o cientos de voltios que lo destruye.
+
+La protección es un diodo en paralelo con la bobina, con el **cátodo hacia el positivo**. En funcionamiento normal está al revés y no hace nada; al cortar, le da a la corriente un camino para apagarse. Se llama **[[diodo de rueda libre]]**.
+
+Regla sin excepciones: bobina manejada por un transistor, diodo al lado.`),
 R("β fija en 200, temperatura constante.","β cambia entre unidades y sube con la temperatura. El orden de las patas también cambia entre modelos: un 2N3904 tiene E-B-C, al revés que el BC547. Buscá siempre la hoja de datos."),
 Y(3,`Los vas a usar para encender grupos de LED, manejar relés y, en la zona activa, como corazón de los VCA analógicos.`)],
 ev:[N("Por la base entran 0,05 mA y β es 200, en zona activa. ¿Cuántos miliamperios pasan por el colector?",10,"mA","0,05 × 200 = 10 mA, siempre que el circuito pueda darlos.",.02),O("La base está a 0,3 V respecto del emisor. ¿Qué estado tiene?",["Corte","Activa","Saturación"],0,"No alcanza para que la unión conduzca.")]};
@@ -95,6 +105,13 @@ E("ganancia","Amplificar",`Si solo una fracción de la salida vuelve a la entrad
 {{Ganancia = 1 + Rf ÷ Rg}}
 
 Subí Rf y mirá crecer la onda, hasta que choca con la alimentación: **[[saturación|recorte]]**. En audio, es distorsión.`),
+E("inversora","La otra manera de amplificar",`Acá la señal entra por la entrada **−**, a través de Rg. La entrada + está fija en 1,65 V.
+
+Por la regla 1, la entrada − también queda clavada en 1,65 V aunque ningún cable la una ahí: es una **[[masa virtual]]**. Toda la corriente que entra por Rg tiene que seguir por Rf, y de eso sale la ganancia:
+
+{{Ganancia = −Rf ÷ Rg}}
+
+El signo menos dice que la onda sale dada vuelta. Dos ventajas: puede ganar **menos de 1**, y como el nodo no se mueve, podés colgarle varias entradas sin que se molesten. Es la base del mezclador de la lección 35.`),
 B("buffer","Rescatá un divisor cargado","Un potenciómetro de 100 kΩ con una carga de 10 kΩ: su voltaje está hundido. El operacional lo arregla."),
 K("Pieza por pieza",[["MCP6002","Entrega corriente copiando el voltaje de su entrada +.","Sobre la ranura, con la muesca del lado de la pata 1.","Sin alimentación en 8 y 4 no hace nada, y sus entradas pueden dejar pasar corriente por protecciones internas."],["Cable de la pata 1 a la 2","Realimentación negativa completa.","De la salida a la entrada −.","A la entrada + sería realimentación positiva: la salida se dispara a un extremo."],["Señal en la pata 3","Lo que se quiere copiar.","A la entrada +, que no la carga.","Si la conectás a la −, estás peleando contra la realimentación."]]),
 Q("Un seguidor tiene 1,2 V en la entrada +. ¿Cuánto hay en la entrada −?",["1,2 V","0 V","Depende de la carga"],0,"Regla 1: con realimentación negativa se igualan. Y la − está unida a la salida."),
@@ -124,6 +141,21 @@ T("Cómo se construye uno",`Multiplicar dos voltajes con componentes analógicos
 - Un **[[vactrol]]**: un LED apuntando a una resistencia sensible a la luz. Lento y con carácter.
 - **Digital**: multiplicar números. En la Raspberry Pi es literalmente \`muestra * nivel\`.`),
 P("Por qué hacen clic los cortes","Con la puerta, cada vez que se abre o cierra se oye un “tic”. ¿De dónde sale si el audio no cambió?","Cortar una onda en medio de su recorrido crea un salto vertical. Un salto necesita muchos armónicos altos por un instante: eso es un clic.\n\nCon un ataque y una caída de apenas 5 ms desaparece. Lo vas a hacer en la próxima lección."),
+T("El control que se mueve solo: LFO",`¿Quién mueve el control del trémolo? Un oscilador como el que ya armaste, pero **demasiado lento para oírse**: entre 0,1 y 20 Hz. Se llama **[[LFO]]** (*Low Frequency Oscillator*).
+
+No suena. Se conecta a otra cosa y la mueve:
+
+| Destino | Efecto |
+| Volumen ([[VCA]]) | [[Trémolo]] |
+| Tono ([[VCO]]) | [[Vibrato]] |
+| Cutoff ([[VCF]]) | Wah automático |
+| Ancho de pulso | Sonido que “respira” |
+
+Tiene dos ajustes: **velocidad**, su frecuencia, y **profundidad**, cuánto mueve el destino.`),
+I("lfo","Un mismo LFO, tres destinos",`Empezá con el tono a 5 Hz y poca profundidad: vibrato de cantante. Subila y se vuelve sirena.
+
+Cambiá a cutoff con forma cuadrada y velocidad baja: el clásico pulso rítmico.`),
+B("reto_lfo","Un LFO que se ve","Reusá el oscilador del 74HC14, mil veces más lento, y mirá su salida en un LED."),
 Y(3,`En la primera versión de tu instrumento, el VCA principal vive en el motor digital, donde multiplicar es gratis y perfecto. El VCA analógico es una buena ampliación.`)],
 ev:[O("Audio de 1 V de pico y control al 30 %. ¿Pico de salida?",["0,3 V","1,3 V","3 V"],0,"Multiplicación."),O("¿Qué efecto produce un control que sube y baja 5 veces por segundo?",["Trémolo","Una nota de 5 Hz","Un acorde"],0,"El volumen ondula. La nota no cambia.")]};
 
@@ -138,11 +170,9 @@ T("La vida de una nota",`Una cuerda pulsada nace fuerte y se apaga. Un órgano s
 Tres son tiempos. Sustain es un nivel. Es la confusión más común.`),
 I("adsr","Tocala",`Mantené la tecla y soltá. La línea blanca recorre la envolvente mientras suena.
 
-Buscá estos caracteres:
+Los cuatro caracteres de arriba son puntos de partida. Cargá uno y cambiá **un solo** parámetro por vez para saber qué hace.
 
-- Percusión: ataque mínimo, sustain 0.
-- Órgano: todo mínimo, sustain 100 %.
-- Colchón: ataque y release largos.`),
+Después elegí **Volumen y cutoff**: la misma curva abre también el filtro, y cada nota empieza brillante y se oscurece. Es la mitad del sonido de un sintetizador clásico.`),
 Q("Querés que la nota se corte en seco al soltar la tecla. ¿Qué bajás?",["Release","Sustain","Decay"],0,"Release gobierna lo que pasa después de soltar. Dejale unos 5 ms para evitar el clic."),
 E("envolvente","Con un condensador alcanza",`Una envolvente simple de ataque y release es una carga y una descarga. Una resistencia para cada una, y un **[[diodo]]** que las separa.
 
@@ -184,6 +214,18 @@ T("La regla del diez",`Para transmitir una señal sin perder nivel, la entrada q
 Es el divisor de tensión cargado, otra vez: la salida es R1, la entrada es R2.
 
 En audio importa conservar el **voltaje**, no transferir la máxima potencia.`),
+T("Qué nivel es “de línea”",`“Señal de audio” puede querer decir cosas muy distintas:
+
+| Fuente | Voltaje eficaz | Pico a pico |
+| Micrófono dinámico | unos 2 mV | unos 6 mV |
+| Guitarra eléctrica | 0,1 a 0,3 V | 0,3 a 1 V |
+| Línea doméstica (−10 dBV) | 0,316 V | 0,9 V |
+| Línea profesional (+4 dBu) | 1,23 V | 3,5 V |
+| DAC PCM5102A a tope | 2,1 V | 5,9 V |
+
+El 74HC14 entrega 3,3 Vpp: casi cuatro veces lo que espera un equipo hogareño. Por eso el montaje que sigue **baja** la señal en vez de subirla.
+
+Y al revés, la salida del PCM5102A a máximo volumen no entra en un operacional alimentado con 3,3 V: hay que atenuarla.`),
 B("salida","Preparar una salida de línea","Tres trabajos: quitar la continua, bajar el nivel y no cargar la etapa anterior."),
 K("Pieza por pieza",[["1 µF en serie","Quita la continua.","Entre el filtro y el atenuador.","Sin él, un nivel constante llega al equipo conectado: ruido al enchufar y riesgo para el altavoz."],["47 kΩ y 10 kΩ","Dividen la señal por casi seis.","Divisor hacia GND, con la salida en el medio.","El nivel de línea doméstico ronda los 0,9 V pico a pico. Los 3,3 V de un chip digital lo saturan."]]),
 T("El amplificador de verdad",`Para altavoz o auriculares se usa un módulo diseñado para eso. Tres opciones habituales y baratas:

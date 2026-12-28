@@ -48,12 +48,14 @@ I("bandas","Leer los colores",`Las bandas dicen el valor. En las de cuatro: dos 
 
 Probá con **naranja, naranja, marrón**: 3, 3, y un cero más: 330 Ω.
 
-Muchas de película metálica traen cinco bandas (tres cifras). Ante la duda, medí.`),
+Las de película metálica, de cuerpo celeste, traen **cinco**: tres cifras, multiplicador y tolerancia (marrón, 1 %).
+
+Cuando la mecánica te resulte clara, pasá a **Practicar**. Y ante la duda, medí: algunos marrones y rojos son casi iguales.`),
 B("resist","Colocarla y medirla","Una resistencia solo hace algo si sus patas están en **nodos distintos**. Comprobalo, y después rompelo a propósito."),
 {k:"q",t:"Leé estas bandas",...N("Amarillo, violeta, rojo, dorado. ¿Cuántos ohmios?",4700,"Ω","4, 7 y dos ceros: 4700 Ω, o 4,7 kΩ. Es la que vas a usar en el filtro.",.01)},
-T("Qué más dice la bolsita",`- **Tolerancia.** 5 % o 1 %. Para un LED da igual. Para dos osciladores que deben sonar afinados entre sí, no.
+T("Qué más dice la bolsita",`- **[[Tolerancia]].** 5 % o 1 %. Para un LED da igual. Para dos osciladores que deben sonar afinados entre sí, no.
 - **Potencia.** 0,25 W en las comunes. Calculala con P = V × I.
-- **Serie E12.** Los valores comerciales siguen 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 y sus múltiplos. Por eso existe 330 Ω y no 350.`),
+- **[[Serie E12]].** Los valores comerciales siguen 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 y sus múltiplos. Por eso existe 330 Ω y no 350.`),
 Y(null,`Para empezar alcanza un surtido con 100 Ω, 330 Ω, 1 kΩ, 4,7 kΩ, 10 kΩ, 47 kΩ y 100 kΩ. Fijate en el dibujo junto al número de cada tema: es una resistencia con ese número en bandas.`)],
 ev:[N("¿Entre qué valor mínimo puede estar una de 10 kΩ al 5 %? En kiloohmios.",9.5,"kΩ","10 − 0,5 = 9,5 kΩ.",.01),O("Una resistencia con las dos patas en B7 y D7…",["Está puenteada por la tira: no hace nada","Vale la mitad","Está bien colocada"],0,"B7 y D7 son el mismo nodo.")]};
 
@@ -77,6 +79,7 @@ B("led","Encendelo","Cuatro pasos. Después usá “Ahora rompelo”: es la part
 K("Pieza por pieza",[["Cable rojo","Lleva 3,3 V del carril a la columna de la resistencia.","Rojo por convención: es alimentación.","Sin él no hay fuente en el lazo. Si lo llevás directo al ánodo, salteás la protección."],["Resistencia de 330 Ω","Se queda con lo que el LED no usa (1,46 V) y fija la corriente: 1,46 ÷ 330 = 4,4 mA.","En serie, para que toda la corriente del LED pase por ella.","Más ohmios, menos brillo. Menos de unos 75 Ω, más de 20 mA: riesgo. Sin ella, el LED se quema."],["LED","Convierte corriente en luz.","Ánodo del lado positivo, cátodo hacia GND.","Al revés bloquea y no enciende. A 3,3 V no se daña, pero la mayoría solo soporta unos 5 V en inversa."],["Cable azul","Cierra el camino hacia GND.","Sin retorno no hay corriente.","Si lo sacás, el ánodo sube cerca de 3,3 V y el LED se apaga: hay voltaje, no hay corriente."]]),
 B("paralelo","Dos LED de colores distintos","Ahora la situación de la lección 8, pero con las manos."),
 Q("Un LED encendido tiene unos 1,8 V entre sus patas. ¿Eso lo “fija” el LED o la resistencia?",["El LED fija su voltaje; la resistencia fija la corriente","La resistencia fija las dos cosas","La fuente fija las dos cosas"],0,"Se reparten el trabajo. Es el razonamiento para calcular R: primero restás el voltaje del LED, después aplicás Ohm a lo que queda."),
+B("reto_led","Ahora diseñalo vos","Sin receta: tenés un objetivo y la placa te dice si lo cumpliste."),
 R("El LED sigue la ecuación de Shockley con una tensión típica por color. Si pasa de 30 mA te avisa, pero sigue funcionando.","La tensión directa varía entre unidades, con la temperatura y con la corriente. Un LED “verde brillante” moderno puede pedir 3 V, no 2. Mirá la hoja de datos o medilo."),
 Y(0,`Los LED del panel van a mostrar qué paso del secuenciador suena y qué función está activa. Dieciséis LED a 4 mA son 64 mA: manejable para la fuente, pero no todos desde un mismo pin.`)],
 ev:[N("LED rojo (1,8 V) desde 5 V, a 10 mA. ¿Qué resistencia en ohmios?",320,"Ω","(5 − 1,8) ÷ 0,01 = 320 Ω. Se usa 330.",.03),O("Pusiste bien la resistencia pero el LED no enciende. ¿Qué probás primero?",["Darlo vuelta: puede tener la polaridad invertida","Sacar la resistencia","Subir a 9 V"],0,"Invertirlo a 3,3 V es inofensivo. Las otras dos opciones pueden destruirlo.")]};
@@ -175,6 +178,14 @@ El voltaje se cae. La carga queda en paralelo con R2, y ese conjunto vale menos 
 Regla práctica: la carga debe ser **al menos diez veces mayor** que R2 para que el error sea chico.`),
 {k:"q",t:"Hacé la cuenta",...N("R1 = 10 kΩ, R2 = 20 kΩ, entrada 5 V. ¿Cuánto sale?",3.333,"V","5 × 20 ÷ 30 = 3,33 V. Es la receta clásica para bajar una señal lenta de 5 V a la entrada de un ESP32.",.02)},
 B("divisor","Un voltaje a pedido","El potenciómetro como divisor: tres patas, tres nodos."),
+T("Qué tan firme es una salida",`Visto desde la carga, un divisor se comporta como una fuente ideal con **una resistencia en serie**. Esa resistencia escondida vale R1 y R2 en paralelo:
+
+{{R de salida = (R1 × R2) ÷ (R1 + R2)}}
+
+Con 10 kΩ y 10 kΩ son 5 kΩ. Si la carga pide 0,1 mA, la salida baja 0,1 mA × 5 kΩ = 0,5 V.
+
+Es la **[[impedancia de salida]]**, y toda salida tiene una: 5 kΩ este divisor, unos 50 Ω la pata del 74HC14, casi cero un buffer. Cuanto menor, más firme. Va a reaparecer cada vez que conectes dos etapas.`),
+B("reto_divisor","Firme, pero sin derrochar","Un reto en dos partes. La segunda no se cumple con los valores que uno elegiría primero."),
 P("Usarlo como fuente","Necesitás 3,3 V para un chip que consume 100 mA y solo tenés 5 V. ¿Un divisor de 10 kΩ y 20 kΩ?","No. Con 100 mA de carga, la salida se derrumba hasta casi cero. Un divisor entrega una **referencia**, no potencia. Para alimentar existe el **[[regulador]]**, un chip que ajusta su paso para mantener el voltaje aunque cambie el consumo."),
 R("El divisor responde al instante.","El cursor de un potenciómetro mete ruido al girar, sobre todo con polvo. Y si alimentás el divisor con 3,3 V que varían, la salida varía igual. En la lección 41 vas a ver cómo filtrar eso."),
 Y(0,`Cada perilla que lea el ESP32 será esto: pata 1 a 3,3 V, pata 3 a GND, cursor al pin. También vas a usar un divisor fijo para crear 1,65 V, el “cero” alrededor del cual oscila el audio.`)],
@@ -205,6 +216,18 @@ La línea punteada marca el 63 %. Contá cuánto tarda en llegar y comparalo con
 {k:"q",t:"Hacé la cuenta",...N("R = 47 kΩ y C = 10 µF. ¿Cuántos segundos vale τ?",.47,"s","47 000 × 0,000 01 = 0,47 s.",.02)},
 B("rc","Con las manos","Un pulsador, una resistencia y un condensador grande. Vas a ver la carga en el osciloscopio."),
 K("Pieza por pieza",[["Pulsador","Conecta 3,3 V solo mientras lo apretás.","A caballo de la ranura, para que sus dos lados no compartan tira.","Si lo reemplazás por un cable, se carga una sola vez al encender."],["Resistencia de 10 kΩ","Limita la corriente y marca la velocidad.","En serie entre la fuente y el condensador.","Sin ella, el condensador descargado se comporta por un instante como un corto: un pico de corriente muy alto."],["Condensador de 100 µF","Acumula la carga.","Es **electrolítico**: tiene polaridad. El + hacia la resistencia, la banda (−) a GND.","Al revés se degrada y puede reventar. Con 100 nF, la carga sería mil veces más rápida: instantánea a la vista."]]),
+T("Leer un condensador",`Los electrolíticos traen el valor escrito. Los cerámicos y de película, un **código de tres cifras en picofaradios**: dos cifras y la cantidad de ceros, como las bandas de una resistencia.
+
+| Dice | Son | Valor |
+| 104 | 10 y cuatro ceros: 100 000 pF | 100 nF |
+| 103 | 10 y tres ceros | 10 nF |
+| 473 | 47 y tres ceros | 47 nF |
+| 105 | 10 y cinco ceros | 1 µF |
+
+La letra que sigue es la tolerancia: J es ±5 %, K ±10 %, M ±20 %.
+
+El otro dato es el **voltaje máximo**. Elegilo con holgura, al menos el doble del que va a ver. Para 3,3 y 5 V, los de 16 V o más van bien.`),
+{k:"q",t:"Leé el código",...N("Un condensador de película dice 223. ¿Cuántos nanofaradios son?",22,"nF","22 y tres ceros: 22 000 pF, o sea 22 nF.",.01)},
 T("Cuatro trabajos para el mismo componente",`- **Temporizar**: su carga lenta mide el tiempo. Es el corazón del oscilador.
 - **Filtrar**: suaviza cambios rápidos.
 - **Bloquear la continua**: deja pasar variaciones, no niveles fijos.
@@ -227,9 +250,18 @@ Dos ajustes mandan:
 B("visor","Un oscilador ya montado","No te preocupes todavía por cómo funciona el circuito. Tu trabajo es verlo bien: apoyá las puntas y encontrá la escala de tiempo."),
 T("El disparo",`¿Por qué la imagen se queda quieta si la señal no para? Por el **[[disparo]]** (*trigger*): el instrumento espera a que la señal cruce cierto nivel subiendo, y recién entonces empieza a dibujar. Cada barrido arranca en el mismo punto de la onda.
 
-Si una señal “corre” por la pantalla, el problema casi siempre es el nivel de disparo.
+Si una señal “corre” por la pantalla, el problema casi siempre es el nivel de disparo: está más arriba o más abajo de donde llega la onda.
 
-Este osciloscopio dispara solo, a la mitad de la señal de CH1.`),
+El de la placa virtual dispara solo, a la mitad de CH1. En **Disparo** podés fijar el nivel a mano, como en uno real.`),
+I("disparo","Domá una señal desconocida",`Un generador escondido te manda una señal cualquiera. Ajustá los tres mandos hasta cumplir las tres condiciones y después leé la frecuencia.
+
+El orden que funciona siempre:
+
+1. **Voltios por división**, hasta que la onda entre y se vea grande.
+2. **Nivel de disparo** a media altura, para que se quede quieta.
+3. **Tiempo por división**, hasta contar entre dos y cinco ciclos.
+
+Subí el nivel de disparo por encima de la onda para ver qué pasa cuando el instrumento no encuentra dónde empezar.`),
 {k:"q",t:"Leé la pantalla",...N("Con 0,2 ms por división, un ciclo completo ocupa 5 divisiones. ¿Qué frecuencia tiene, en hercios?",1000,"Hz","5 × 0,2 ms = 1 ms por ciclo. 1 ÷ 0,001 = 1000 ciclos por segundo.",.02)},
 P("La pinza que hace cortocircuito","En un osciloscopio de mesa, la pinza de masa está conectada a la tierra del enchufe. La ponés por error en un punto a 3,3 V de un circuito alimentado por la computadora. ¿Qué pasa?","Unís ese punto con GND a través de la tierra del edificio: cortocircuito. **La pinza va siempre a GND.** Para medir entre dos puntos que no son masa se usan dos canales y se restan.\n\nUn osciloscopio portátil a batería no tiene ese problema, pero la costumbre es la misma."),
 R("Las puntas no afectan al circuito y la señal no tiene ruido.","Una punta en ×1 agrega unos 100 pF, suficiente para alterar circuitos rápidos; en ×10 baja a unos 10 pF. No hace falta un osciloscopio caro para audio: con 1 MHz de ancho de banda sobra."),
