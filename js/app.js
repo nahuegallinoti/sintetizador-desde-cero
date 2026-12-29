@@ -6,13 +6,14 @@ const KEY="sintetizador-estudio-v3",OLD="sintetizador-estudio-v2",DAY=864e5,BOX=
 const today=()=>{const d=new Date;return Math.floor((d-d.getTimezoneOffset()*6e4)/DAY)};
 /* ---- estado y migración ---- */
 function migrate(o){ // acepta el formato v2 de la versión anterior y el v3
-  const s={v:3,done:{},step:{},seen:{},score:{},notes:{},bm:[],last:28,theme:null,labs:{},cards:{},vol:.5};
+  const s={v:3,done:{},step:{},seen:{},score:{},notes:{},bm:[],last:28,theme:null,labs:{},cards:{},highlights:[],vol:.5};
   if(!o||typeof o!=="object")o={};
   if(o.v===3){
     for(const key of ["done","step","seen","score","notes","labs","cards"]){
       if(o[key]!==undefined&&(!o[key]||typeof o[key]!=="object"||Array.isArray(o[key])))throw Error("Datos inválidos");
     }
     const result={...s,...o};
+    if(!Resaltados.valid(result.highlights))throw Error("Resaltados inválidos");
     if(!Number.isFinite(result.vol)||result.vol<0||result.vol>1)throw Error("Volumen inválido");
     if(!Array.isArray(result.bm)||!Number.isInteger(result.last)||!TEMAS[result.last-1])throw Error("Tema inválido");
     for(const [id,index] of Object.entries(result.step)){
@@ -94,7 +95,7 @@ const link=t=>`<a href="#leccion-${t.id}${query.trim()&&!gk(t.title).includes(gk
 function go(){
   Snd.stop();const h=location.hash.slice(1)||"inicio",m=h.match(/^(leccion|montaje)-(.+)$/);const P=$("#page"),jump=h.match(/^leccion-(\d+)-(\d+)$/),gl=h.match(/^termino-(\d+)$/);
   if(jump)m[2]=jump[1];
-  closeSide();$(".pop")?.remove();$(".draw")?.remove();
+  closeSide();Resaltados.hide();$(".pop")?.remove();$(".draw")?.remove();
   if(m&&m[1]==="leccion"&&TEMAS[+m[2]-1]){page="leccion";lesson=+m[2];stepN=clamp(jump?+jump[2]-1:S.step[lesson]||0,0,stepsOf(lesson).length-1);S.last=lesson;save();open=new Set([modOf(lesson)]);vLesson()}
   else if(m&&m[1]==="montaje"&&(Object.hasOwn(LABS,m[2])||m[2]==="libre")){page="montaje";P.replaceChildren();vLab(m[2])}
   else{page=gl?"glosario":Object.hasOwn(ROUTES,h)?h:"inicio";lesson=null;if(!open.size)open.add(modOf(nextL().id));P.replaceChildren();ROUTES[page][1](P)}
@@ -166,7 +167,7 @@ function vLesson(){
   if([27,28,29].includes(lesson)&&s.k==="synth")body.append(bancoRC(lesson===29));
   const nav=el(`<div class="nav"><button class="btn" type="button" data-n="-1" ${stepN===0&&lesson===1?"disabled":""}>${ICON.left} ${stepN===0?"Tema anterior":"Atrás"}</button>${stepN<ST.length-1?`<button class="btn pri" type="button" data-n="1">${esc(ST[stepN+1].t)} ${ICON.right}</button>`:`<button class="btn" type="button" data-n="1" ${lesson===59?"disabled":""}>Tema siguiente ${ICON.right}</button>`}</div>`);
   nav.onclick=e=>{const b=e.target.closest("[data-n]");if(b)move(+b.dataset.n)};
-  P.replaceChildren(...[head,stepN===0&&puente(lesson),body,nav].filter(Boolean));side()}
+  P.replaceChildren(...[head,stepN===0&&puente(lesson),body,nav].filter(Boolean));Resaltados.mount(head);side()}
 /* Arranque del tema: de dónde venimos, qué vas a poder hacer y en qué se apoya */
 function puente(id){
   const[need,hilo,meta]=PUENTES[id],lk=need.map(n=>`<a href="#leccion-${n}" class="${isDone(n)?"ok":""}">${isDone(n)?ICON.ok:`<b>${n}</b>`}${esc(TEMAS[n-1].title)}</a>`).join("");
@@ -302,14 +303,14 @@ function vLab(id){const P=$("#page");if(id==="libre"){const n=el(`<div class="st
 function vGloss(P){P.append(el(`<div><h1>Glosario</h1><p class="lead" style="margin:10px 0 22px">En las lecciones, tocá cualquier palabra subrayada con puntos para ver su definición.</p><dl class="gl">${[...GLOSARIO].sort((a,b)=>a[0].localeCompare(b[0],"es")).map(([t,d,a])=>`<div tabindex="-1" id="term-${GLOSARIO.findIndex(x=>x[0]===t)}" data-alias="${esc((a||[]).join(" "))}"><dt>${esc(t)}${GT.has(gk(t))?` <a href="#leccion-${GT.get(gk(t))}">tema ${GT.get(gk(t))}</a>`:""}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl></div>`));filtroLista(P,"Filtrar términos y definiciones")}
 function vNotes(P){const N=TEMAS.filter(t=>S.notes[t.id]?.trim()),B=TEMAS.filter(t=>S.bm.includes(t.id));
   const n=el(`<div><h1>Apuntes y favoritos</h1><section class="sec"><h2>Favoritos</h2>${B.length?`<div class="list">${B.map(t=>`<a href="#leccion-${t.id}"><span>${esc(t.title)}</span><small>${t.id}</small></a>`).join("")}</div>`:'<p class="lead">Marcá un tema con la estrella de arriba para tenerlo a mano acá.</p>'}</section><section class="sec"><h2>Apuntes</h2>${N.length?N.map(t=>`<div class="wid"><h3><a href="#leccion-${t.id}">${esc(t.title)}</a></h3><p style="white-space:pre-wrap;max-width:70ch">${esc(S.notes[t.id])}</p></div>`).join("")+'<div class="row"><button class="btn" type="button">Copiar todos los apuntes</button></div>':'<p class="lead">Desde cualquier tema, abrí el cuaderno de arriba y escribí con tus palabras. Se guarda solo.</p>'}</section></div>`);
-  const b=$(".btn",n);if(b)b.onclick=()=>copy(N.map(t=>`## ${t.id}. ${t.title}\n\n${S.notes[t.id]}`).join("\n\n"));P.append(n)}
+  const b=$(".btn",n);if(b)b.onclick=()=>copy(N.map(t=>`## ${t.id}. ${t.title}\n\n${S.notes[t.id]}`).join("\n\n"));n.querySelector("h1").after(Resaltados.library());P.append(n)}
 function vFaq(P){P.append(el(`<div><h1>Mis dudas</h1><p class="lead" style="margin:10px 0 22px">Las preguntas que fuiste resolviendo durante el curso.</p><div class="kt">${DUDAS.map(([id,q,a])=>`<details><summary>${esc(q)}</summary><div class="tx" style="padding:0 4px 18px">${md(a)}<p><a href="#leccion-${id}">Ir a ${esc(TEMAS[id-1].title)}</a></p></div></details>`).join("")}</div></div>`))}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast("Copiado al portapapeles.")}catch{toast("No se pudo copiar. Seleccioná el texto y copialo a mano.")}};
 function vConf(P){
-  const n=el(`<div><h1>Ajustes</h1><section class="sec"><h2>Llevar tu progreso a otro navegador</h2><p>El progreso, los apuntes y los montajes se guardan solo en este navegador. Copiá este texto y pegalo en el otro.</p><textarea id="exp" readonly aria-label="Tu progreso en texto">${esc(JSON.stringify(S))}</textarea><div class="row"><button class="btn pri" type="button" data-a="copy">Copiar mi progreso</button></div></section>
+  const n=el(`<div><h1>Ajustes</h1><section class="sec"><h2>Llevar tu progreso a otro navegador</h2><p>El progreso, los apuntes, los resaltados y los montajes se guardan solo en este navegador. Copiá este texto y pegalo en el otro.</p><textarea id="exp" readonly aria-label="Tu progreso en texto">${esc(JSON.stringify(S))}</textarea><div class="row"><button class="btn pri" type="button" data-a="copy">Copiar mi progreso</button></div></section>
   <section class="sec"><h2>Traer progreso</h2><p>Acepta un texto exportado desde esta página o el de la versión anterior del curso. Para sacarlo de la versión anterior, abrila donde venías estudiando, abrí la consola del navegador (F12) y ejecutá:</p><pre><code>copy(localStorage.getItem("sintetizador-estudio-v2"))</code></pre><textarea id="imp" placeholder="Pegá acá el texto" aria-label="Progreso a importar"></textarea><div class="row"><button class="btn" type="button" data-a="imp">Importar</button></div></section>
   <section class="sec"><h2>Teclado</h2><p>Casi todo se puede hacer sin mouse.</p><div class="row"><button class="btn" type="button" data-a="keys">Ver los atajos</button></div></section>
-  <section class="sec"><h2>Empezar de cero</h2><p>Borra temas confirmados, evaluaciones, repasos, apuntes y montajes de este navegador.</p><div class="row"><button class="btn" type="button" data-a="wipe">Borrar todo mi progreso</button></div></section></div>`);
+  <section class="sec"><h2>Empezar de cero</h2><p>Borra temas confirmados, evaluaciones, repasos, apuntes, resaltados y montajes de este navegador.</p><div class="row"><button class="btn" type="button" data-a="wipe">Borrar todo mi progreso</button></div></section></div>`);
   let arm=false;n.onclick=e=>{const b=e.target.closest("[data-a]"),a=b?.dataset.a;if(a==="keys")atajos();if(a==="copy")copy($("#exp",n).value);
     if(a==="imp"){try{const o=JSON.parse($("#imp",n).value);if(typeof o!=="object"||!o||!(Array.isArray(o.done)||o.v===3))throw 0;S=migrate(o);$("#vol").value=S.vol;Snd.setVol(S.vol);save();applyTheme();pintarMenu();toast(`Progreso importado: ${nDone()} temas confirmados.`);location.hash="inicio"}catch{toast("Ese texto no es un progreso válido. Copialo entero, desde la primera llave hasta la última.")}}
     if(a==="wipe"){if(!arm){arm=true;b.textContent="Confirmar: borrar todo";return}S=Object.assign(migrate({done:[],theme:S.theme}),S.menu===false&&{menu:false});S.last=1;$("#vol").value=S.vol;Snd.setVol(S.vol);save();toast("Progreso borrado.");location.hash="inicio"}};P.append(n)}
@@ -338,7 +339,7 @@ $("#side").addEventListener("click",e=>{
 $("#nav").onclick=e=>{const b=e.target.closest("[data-m]");if(b){const i=+b.dataset.m;open.has(i)?open.delete(i):open.add(i);side()}};
 document.addEventListener("click",e=>{const t=e.target.closest(".tm"),p=$(".pop");if(p)p.remove();if(!t||p?.dataset.g===t.dataset.g)return;const g=GL.get(t.dataset.g),r=t.getBoundingClientRect(),n=el(`<div class="pop" role="tooltip" data-g="${t.dataset.g}"><b>${esc(g[0])}</b><br>${esc(g[1])}</div>`);document.body.append(n);n.style.left=clamp(r.left,8,innerWidth-n.offsetWidth-8)+"px";n.style.top=(r.bottom+n.offsetHeight+12>innerHeight?r.top-n.offsetHeight-8:r.bottom+8)+"px"});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$(".pop")?.remove();$(".draw")?.remove();closeSide()}if(!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest("input,textarea,select,[contenteditable]")&&!$("dialog[open]")){if(e.key==="/"){e.preventDefault();if(!menuVisto())verMenu(true);$("#search").focus();return}if(!e.repeat&&e.key.toLowerCase()==="m"){verMenu(!menuVisto());return}if(!e.repeat&&e.key.toLowerCase()==="f"&&Pant.puede()){Pant.cambiar();return}if(e.key==="?"){e.preventDefault();atajos();return}}
-  if(e.defaultPrevented||$("dialog[open]")||$("#side").classList.contains("open")||page!=="leccion"||e.altKey||e.ctrlKey||e.metaKey||e.target.closest("input,textarea,select,.bsvg,.seg,[contenteditable]"))return;if(e.key==="ArrowRight")move(1);if(e.key==="ArrowLeft")move(-1)});
+  if(e.defaultPrevented||$("dialog[open]")||$("#side").classList.contains("open")||page!=="leccion"||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!getSelection()?.isCollapsed||e.target.closest("input,textarea,select,.bsvg,.seg,[contenteditable]"))return;if(e.key==="ArrowRight")move(1);if(e.key==="ArrowLeft")move(-1)});
 addEventListener("scroll",()=>$(".pop")?.remove(),{passive:true});addEventListener("resize",()=>$$(".wid").forEach(n=>n.redraw&&n.redraw()));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)Snd.stop()});
-addEventListener("hashchange",go);applyTheme();go();
+Resaltados.init();addEventListener("hashchange",go);applyTheme();go();

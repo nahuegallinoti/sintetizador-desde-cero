@@ -14,6 +14,7 @@ La única conexión externa es la tipografía (Google Fonts). Sin internet usa l
 
 - **Inicio**. Cambiá forma de onda, frecuencia, corte, decaimiento y nivel. En reposo los trazos ilustran el efecto de cada etapa con una envolvente comprimida en el tiempo. Al reproducir se muestran las muestras de Web Audio.
 - **Temas**. El selector de pasos permite volver a una explicación o compartirla mediante una URL como `#leccion-24-2`. El caso del cierre tiene pista y reintento. No marca el tema como entendido ni modifica la puntuación.
+- **Resaltados**. Seleccioná una frase o varios párrafos de las explicaciones y elegí uno de los cuatro colores. Tocá un resaltado para cambiar su color o quitarlo. En Apuntes podés buscarlos, filtrarlos por color, copiar las citas y volver al paso original. Se guardan con el progreso local y se incluyen al exportarlo desde Ajustes.
 - **Placa**. Elegí un componente y tocá los agujeros. También podés localizar una coordenada, moverte con las flechas y confirmar con Intro. Esc cancela la herramienta. T+ y T− son los carriles de arriba, B+ y B− los de abajo. Escribí el signo menos normal del teclado.
 - **Retos**. Tienen un objetivo medible y ninguna receta. La placa simula el resultado y acepta cualquier solución que cumpla.
 - **Averías**. Los voltajes empiezan ocultos y el asistente no revela la causa hasta pedir la pista.
@@ -49,6 +50,7 @@ Sin progreso previo arranca igual que la anterior: temas 1 a 27 confirmados. Los
 | `contenido/puentes.js` | Arranque de cada tema: en cuáles se apoya, de dónde venimos y qué vas a poder hacer |
 | `js/figuras.js` | Dibujos técnicos estáticos |
 | `js/base.js` | Animación, color por voltaje, pantallas, audio |
+| `js/resaltados.js` | Resaltados por cita, restauración y colección de estudio |
 | `js/app.js` | Rutas, lecciones por pasos, repaso, apuntes, guardado |
 | `contenido/` | Temas, lecciones por módulo, glosario, dudas |
 
