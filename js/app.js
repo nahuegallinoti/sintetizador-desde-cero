@@ -105,7 +105,26 @@ function go(){
   }
 }
 function top_(){const L=page==="leccion";$("#where").textContent=L?`${MODULOS[modOf(lesson)].n}, tema ${lesson} de 59`:page==="montaje"?"Laboratorio":ROUTES[page]?.[0]||"";$("#where").dataset.short=L?"Tema "+lesson:$("#where").textContent;$("#bm").hidden=$("#nt").hidden=!L;if(L){const on=S.bm.includes(lesson);$("#bm").innerHTML=on?ICON.staron:ICON.star;$("#bm").classList.toggle("on",on);$("#bm").setAttribute("aria-pressed",on);$("#nt").classList.toggle("on",!!S.notes[lesson])}}
-const closeSide=()=>{$("#menu").setAttribute("aria-expanded","false");$("#side").classList.remove("open");$("#scrim").classList.remove("open")};
+/* Menú lateral. En pantallas anchas es una columna que se oculta y queda así (S.menu); en angostas, un panel que se abre encima */
+const angosta=matchMedia("(max-width:860px)");
+const menuVisto=()=>angosta.matches?$("#side").classList.contains("open"):S.menu!==false;
+function pintarMenu(){
+  const v=menuVisto(),b=$("#menu"),t=v?"Ocultar el menú":"Mostrar el menú";document.documentElement.classList.toggle("sin-menu",S.menu===false);
+  b.setAttribute("aria-expanded",v);b.setAttribute("aria-label",t);b.title=t+" (M)"}
+function verMenu(v){
+  if(angosta.matches){const dentro=$("#side").contains(document.activeElement);$("#side").classList.toggle("open",v);$("#scrim").classList.toggle("open",v);if(v)$("#sidex").focus();else if(dentro)$("#menu").focus()}
+  else{S.menu=v;save()}
+  pintarMenu();if(!angosta.matches){if(v)$("#nav .cur")?.scrollIntoView({block:"nearest"});dispatchEvent(new Event("resize"))}}
+const closeSide=()=>{if($("#side").classList.contains("open"))verMenu(false)};
+/* Pantalla completa. Safari de iPad todavía necesita el prefijo; donde no existe (iPhone), el botón no aparece */
+const Pant={
+  en:()=>!!(document.fullscreenElement||document.webkitFullscreenElement),
+  puede:()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled),
+  cambiar(){
+    const d=document.documentElement,f=this.en()?document.exitFullscreen||document.webkitExitFullscreen:d.requestFullscreen||d.webkitRequestFullscreen;
+    Promise.resolve(this.en()?f.call(document):f.call(d,{navigationUI:"hide"})).catch(()=>toast("El navegador no permitió la pantalla completa."))},
+  pintar(){const v=this.en(),b=$("#fs"),t=v?"Salir de pantalla completa":"Pantalla completa";b.hidden=!this.puede();b.innerHTML=v?ICON.exit:ICON.full;b.setAttribute("aria-label",t);b.title=t+" (F)";document.documentElement.classList.toggle("fs",v)}
+};
 
 /* Minutos de estudio: lectura a 160 palabras por minuto más el tiempo de manos en cada actividad */
 const MIN={esq:1.2,wid:1.8,lab:5,labs:10,q:.6,what:.5,code:1.5,synth:1.2};
@@ -256,16 +275,20 @@ function vConf(P){
   <section class="sec"><h2>Teclado</h2><p>Casi todo se puede hacer sin mouse.</p><div class="row"><button class="btn" type="button" data-a="keys">Ver los atajos</button></div></section>
   <section class="sec"><h2>Empezar de cero</h2><p>Borra temas confirmados, evaluaciones, repasos, apuntes y montajes de este navegador.</p><div class="row"><button class="btn" type="button" data-a="wipe">Borrar todo mi progreso</button></div></section></div>`);
   let arm=false;n.onclick=e=>{const b=e.target.closest("[data-a]"),a=b?.dataset.a;if(a==="keys")atajos();if(a==="copy")copy($("#exp",n).value);
-    if(a==="imp"){try{const o=JSON.parse($("#imp",n).value);if(typeof o!=="object"||!o||!(Array.isArray(o.done)||o.v===3))throw 0;S=migrate(o);$("#vol").value=S.vol;Snd.setVol(S.vol);save();applyTheme();toast(`Progreso importado: ${nDone()} temas confirmados.`);location.hash="inicio"}catch{toast("Ese texto no es un progreso válido. Copialo entero, desde la primera llave hasta la última.")}}
-    if(a==="wipe"){if(!arm){arm=true;b.textContent="Confirmar: borrar todo";return}S=migrate({done:[],theme:S.theme});S.last=1;$("#vol").value=S.vol;Snd.setVol(S.vol);save();toast("Progreso borrado.");location.hash="inicio"}};P.append(n)}
+    if(a==="imp"){try{const o=JSON.parse($("#imp",n).value);if(typeof o!=="object"||!o||!(Array.isArray(o.done)||o.v===3))throw 0;S=migrate(o);$("#vol").value=S.vol;Snd.setVol(S.vol);save();applyTheme();pintarMenu();toast(`Progreso importado: ${nDone()} temas confirmados.`);location.hash="inicio"}catch{toast("Ese texto no es un progreso válido. Copialo entero, desde la primera llave hasta la última.")}}
+    if(a==="wipe"){if(!arm){arm=true;b.textContent="Confirmar: borrar todo";return}S=Object.assign(migrate({done:[],theme:S.theme}),S.menu===false&&{menu:false});S.last=1;$("#vol").value=S.vol;Snd.setVol(S.vol);save();toast("Progreso borrado.");location.hash="inicio"}};P.append(n)}
 
-const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["/","Buscar tema o término"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
+const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["/","Buscar tema o término"],["M","Mostrar u ocultar el menú"],["F","Entrar o salir de pantalla completa"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
 function atajos(){$("dialog.keys")?.remove();const d=el(`<dialog class="keys"><header><h2>Atajos de teclado</h2><button class="cl" type="button" aria-label="Cerrar">${ICON.x}</button></header><dl>${ATAJOS.map(([k,t])=>`<div><dt>${k}</dt><dd>${t}</dd></div>`).join("")}</dl></dialog>`);$(".cl",d).onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
 /* ---- eventos globales ---- */
 function applyTheme(){const t=S.theme||document.documentElement.dataset.theme;document.documentElement.dataset.theme=t}
 $("#menu").innerHTML=ICON.menu;$("#nt").innerHTML=ICON.note;$("#th").innerHTML=ICON.sun;$("#volic").innerHTML=ICON.vol;
 $("#vol").value=S.vol;Snd.vol=S.vol;$("#vol").oninput=e=>{S.vol=+e.target.value;Snd.setVol(S.vol);save()};
-$("#menu").onclick=()=>{$("#menu").setAttribute("aria-expanded","true");$("#side").classList.add("open");$("#scrim").classList.add("open");$("#search").focus()};$("#scrim").onclick=closeSide;
+$("#sidex").innerHTML=ICON.x;$("#menu").onclick=()=>verMenu(!menuVisto());$("#sidex").onclick=$("#scrim").onclick=closeSide;
+angosta.addEventListener("change",()=>{$("#side").classList.remove("open");$("#scrim").classList.remove("open");pintarMenu()});
+$("#fs").onclick=()=>Pant.cambiar();for(const e of["fullscreenchange","webkitfullscreenchange"])document.addEventListener(e,()=>Pant.pintar());
+// iPad: Safari dibuja su propia X arriba a la izquierda y se identifica como Mac
+document.documentElement.classList.toggle("ipad",/iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);pintarMenu();Pant.pintar();
 $("#th").onclick=()=>{S.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();save()};
 $("#bm").onclick=()=>{S.bm=S.bm.includes(lesson)?S.bm.filter(x=>x!==lesson):[...S.bm,lesson];save();top_()};
 $("#nt").onclick=()=>{const o=$(".draw");if(o){o.remove();return}const id=lesson,d=el(`<aside class="draw" aria-label="Apuntes"><header><h3>${esc(TEMAS[id-1].title)}</h3><button class="cl" type="button" aria-label="Cerrar apuntes">${ICON.x}</button></header><textarea id="note" placeholder="Explicalo con tus palabras, como si se lo contaras a otro programador.">${esc(S.notes[id]||"")}</textarea><p class="note">Se guarda mientras escribís.</p></aside>`);$("textarea",d).oninput=e=>{S.notes[id]=e.target.value;save();if(lesson)top_()};$(".cl",d).onclick=()=>d.remove();document.body.append(d);$("textarea",d).focus()};
@@ -277,7 +300,7 @@ $("#side").addEventListener("click",e=>{
 });
 $("#nav").onclick=e=>{const b=e.target.closest("[data-m]");if(b){const i=+b.dataset.m;open.has(i)?open.delete(i):open.add(i);side()}};
 document.addEventListener("click",e=>{const t=e.target.closest(".tm"),p=$(".pop");if(p)p.remove();if(!t||p?.dataset.g===t.dataset.g)return;const g=GL.get(t.dataset.g),r=t.getBoundingClientRect(),n=el(`<div class="pop" role="tooltip" data-g="${t.dataset.g}"><b>${esc(g[0])}</b><br>${esc(g[1])}</div>`);document.body.append(n);n.style.left=clamp(r.left,8,innerWidth-n.offsetWidth-8)+"px";n.style.top=(r.bottom+n.offsetHeight+12>innerHeight?r.top-n.offsetHeight-8:r.bottom+8)+"px"});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){$(".pop")?.remove();$(".draw")?.remove();closeSide()}if(!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest("input,textarea,select,[contenteditable]")&&!$("dialog[open]")){if(e.key==="/"){e.preventDefault();if(getComputedStyle($("#menu")).display!=="none")$("#menu").click();$("#search").focus();return}if(e.key==="?"){e.preventDefault();atajos();return}}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){$(".pop")?.remove();$(".draw")?.remove();closeSide()}if(!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest("input,textarea,select,[contenteditable]")&&!$("dialog[open]")){if(e.key==="/"){e.preventDefault();if(!menuVisto())verMenu(true);$("#search").focus();return}if(!e.repeat&&e.key.toLowerCase()==="m"){verMenu(!menuVisto());return}if(!e.repeat&&e.key.toLowerCase()==="f"&&Pant.puede()){Pant.cambiar();return}if(e.key==="?"){e.preventDefault();atajos();return}}
   if(e.defaultPrevented||$("dialog[open]")||$("#side").classList.contains("open")||page!=="leccion"||e.altKey||e.ctrlKey||e.metaKey||e.target.closest("input,textarea,select,.bsvg,.seg,[contenteditable]"))return;if(e.key==="ArrowRight")move(1);if(e.key==="ArrowLeft")move(-1)});
 addEventListener("scroll",()=>$(".pop")?.remove(),{passive:true});addEventListener("resize",()=>$$(".wid").forEach(n=>n.redraw&&n.redraw()));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)Snd.stop()});

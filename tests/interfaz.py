@@ -36,6 +36,31 @@ def run(browser):
     outs = page.locator(".prueba .outs").inner_text().replace("\u00a0", " ")
     assert "En la lamparita\n0 V" in outs, outs
 
+    # Menú: panel encima en pantallas angostas, columna que se oculta y se recuerda en las anchas
+    page.locator("#menu").click()
+    page.locator("#side.open").wait_for()
+    assert page.evaluate("document.activeElement.id") == "sidex"
+    page.locator("#sidex").click()
+    assert not page.locator("#side").is_visible()
+    page.set_viewport_size({"width": 1024, "height": 768})
+    ancho = page.locator("#page").bounding_box()["width"]
+    page.locator("#menu").click()
+    assert not page.locator("#side").is_visible() and page.locator("#page").bounding_box()["width"] > ancho + 250
+    assert page.locator("#menu").get_attribute("aria-expanded") == "false"
+    page.reload()
+    assert not page.locator("#side").is_visible()
+    page.keyboard.press("/")
+    assert page.locator("#side").is_visible() and page.evaluate("document.activeElement.id") == "search"
+    page.locator("#search").blur()
+    page.locator("#fs").click()
+    page.wait_for_function("document.fullscreenElement && document.documentElement.classList.contains('fs')")
+    page.evaluate("location.hash='leccion-3-1'")
+    page.wait_for_function("lesson===3")
+    assert page.evaluate("!!document.fullscreenElement")
+    page.keyboard.press("f")
+    page.wait_for_function("!document.fullscreenElement && !document.documentElement.classList.contains('fs')")
+    page.set_viewport_size({"width": 390, "height": 844})
+
     # Placa: pista, colocar por coordenada, deshacer y rehacer
     page.evaluate("location.hash='montaje-proto'")
     page.locator("[data-g=hint]").click()

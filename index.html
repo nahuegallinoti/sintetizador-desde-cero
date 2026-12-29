@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
-<script>try{const s=JSON.parse(localStorage.getItem("sintetizador-estudio-v3")||localStorage.getItem("sintetizador-estudio-v2")||"{}");document.documentElement.dataset.theme=s.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}catch(e){}</script>
+<script>try{const s=JSON.parse(localStorage.getItem("sintetizador-estudio-v3")||localStorage.getItem("sintetizador-estudio-v2")||"{}");document.documentElement.dataset.theme=s.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.classList.toggle("sin-menu",s.menu===false)}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#page">Saltar al contenido</a>
@@ -20,6 +20,7 @@
 <div class="scrim" id="scrim"></div>
 <div class="app">
   <aside class="side" id="side">
+    <button class="icb" id="sidex" type="button" aria-label="Cerrar el menú"></button>
     <a class="brand" href="#inicio"><svg viewBox="0 0 44 26" aria-hidden="true"><path d="M2 21V5h9v16h9V5h9v16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M29 21q3-16 7-16t6 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Sintetizador desde cero</a>
     <input type="search" id="search" placeholder="Buscar tema o término" aria-label="Buscar tema o término" autocomplete="off">
     <div class="links" id="links"></div>
@@ -27,12 +28,13 @@
   </aside>
   <main class="main">
     <header class="top">
-      <button class="icb menu" id="menu" aria-label="Abrir temario" aria-controls="side" aria-expanded="false"></button>
+      <button class="icb" id="menu" type="button" aria-controls="side"></button>
       <span class="where" id="where"></span>
       <label class="vol" title="Volumen"><span id="volic"></span><input id="vol" type="range" min="0" max="1" step=".01" aria-label="Volumen de los sonidos"></label>
       <button class="icb" id="bm" aria-label="Guardar en favoritos"></button>
       <button class="icb" id="nt" aria-label="Apuntes de esta lección"></button>
       <button class="icb" id="th" aria-label="Cambiar entre modo claro y oscuro"></button>
+      <button class="icb" id="fs" type="button" hidden></button>
     </header>
     <div class="page" id="page" tabindex="-1"></div>
   </main>

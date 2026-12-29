@@ -18,7 +18,8 @@ La única conexión externa es la tipografía (Google Fonts). Sin internet usa l
 - **Retos**. Tienen un objetivo medible y ninguna receta. La placa simula el resultado y acepta cualquier solución que cumpla.
 - **Averías**. Los voltajes empiezan ocultos y el asistente no revela la causa hasta pedir la pista.
 - **Calculadoras**. Entienden los valores como vienen escritos: `4k7`, `100n`, `10u`, `1M`. Proponen el valor comercial de la serie E12.
-- **Teclado**. `?` muestra los atajos, `/` busca, las flechas cambian de paso.
+- **Menú y pantalla completa**. El botón de las tres rayas oculta la columna de temas y la página recuerda la elección. El de la esquina derecha pasa a pantalla completa; no aparece donde el navegador no lo permite, como en iPhone.
+- **Teclado**. `?` muestra los atajos, `/` busca, `M` oculta el menú, `F` pone pantalla completa y las flechas cambian de paso.
 - **Mediciones**. El multímetro mide voltaje, corriente, resistencia, continuidad y frecuencia. El osciloscopio tiene voltios por división, acoplamiento CA/CC y nivel de disparo. Cada punta se puede arrastrar o seleccionar con su botón y ubicar con un toque. La guía conserva las mediciones sucesivas y vuelve a comprobar el montaje al editar. Ver pista muestra una distribución posible sin modificar la placa.
 
 ## Traer tu progreso
