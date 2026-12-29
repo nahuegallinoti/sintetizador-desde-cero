@@ -180,33 +180,35 @@ function flechas(){
     const s=stepsOf(lesson)[stepN+d],t=TEMAS[lesson-1+d];b.hidden=!s&&!t;
     if(!b.hidden){const l=(d<0?"Anterior: ":"Siguiente: ")+(s?s.t:"tema "+t.id+", "+t.title);b.setAttribute("aria-label",l);b.title=l}}}
 function move(d){const n=stepN+d,L=stepsOf(lesson).length;if(n<0){if(lesson>1)location.hash="leccion-"+(lesson-1)}else if(n>=L){if(lesson<59)location.hash="leccion-"+(lesson+1)}else setStep(n)}
-/* Deslizar con dos dedos: hacia la izquierda, paso siguiente; hacia la derecha, anterior.
-   Dentro de una lección el zoom del navegador se apaga (clase "gesto"), porque dos dedos nunca se mueven del todo parejos y competía con el gesto.
-   Si la página ya está ampliada, se deja el zoom para poder volver y el gesto espera */
+/* Deslizar con un dedo: hacia la izquierda, paso siguiente; hacia la derecha, anterior.
+   No responde donde el dedo ya hace otra cosa: controles, placa, piano, zonas que se desplazan de costado y texto seleccionado.
+   Tampoco desde los bordes de la pantalla, que son del gesto "atrás" del sistema, ni con la página ampliada */
 (()=>{
-  let g=null;const libre=".bsvg,input,select,textarea,.key,.wk,.bk,.draw,.side,dialog";
-  const medir=t=>{const[a,b]=t;return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}};
-  const mover=x=>{const P=$("#page");P.style.transform=x&&!calm()?`translateX(${x}px)`:""};
+  let g=null;const BORDE=24;
   const ampliada=()=>(window.visualViewport?.scale||1)>1.02;
+  const ocupado=n=>{
+    for(;n&&n!==document.body;n=n.parentElement){
+      if(n.matches(".bsvg,.kbd,input,select,textarea,.draw,.side,.highlight-tools,dialog")||n.onpointerdown)return true;
+      const c=getComputedStyle(n);if(c.touchAction==="none"||n.scrollWidth>n.clientWidth+1&&/auto|scroll/.test(c.overflowX))return true}
+    return false};
   const modo=()=>document.documentElement.classList.toggle("gesto",page==="leccion"&&!ampliada());
   addEventListener("hashchange",modo);window.visualViewport?.addEventListener("resize",modo);setTimeout(modo);
-  document.addEventListener("gesturestart",e=>{if(page==="leccion"&&!ampliada())e.preventDefault()}); // Safari
+  const mover=x=>{$("#page").style.transform=x&&!calm()?`translateX(${x}px)`:""};
   const fin=()=>{g=null;mover(0)};
   document.addEventListener("touchstart",e=>{
-    fin();if(page!=="leccion"||ampliada()||e.touches.length!==2||$("dialog[open]")||[...e.touches].some(t=>t.target.closest?.(libre)))return;
-    g={...medir(e.touches),si:false,dx:0,xs:[...e.touches].map(t=>t.clientX)}},{passive:true});
+    fin();const t=e.touches[0];
+    if(page!=="leccion"||e.touches.length!==1||ampliada()||$("dialog[open]")||t.clientX<BORDE||t.clientX>innerWidth-BORDE||!getSelection().isCollapsed||ocupado(t.target))return;
+    g={x:t.clientX,y:t.clientY,si:false,dx:0}},{passive:true});
   document.addEventListener("touchmove",e=>{
-    if(!g||e.touches.length!==2)return;
-    const m=medir(e.touches),dx=m.x-g.x,dy=Math.abs(m.y-g.y),z=Math.abs(m.d-g.d);
+    if(!g)return;if(e.touches.length!==1||!getSelection().isCollapsed)return fin();
+    const t=e.touches[0],dx=t.clientX-g.x,dy=Math.abs(t.clientY-g.y);
     if(!g.si){
-      if(Math.max(Math.abs(dx),dy,z)<12){if(e.cancelable)e.preventDefault();return}
-      const[a,b]=[...e.touches].map((t,i)=>t.clientX-g.xs[i]);
-      if(Math.abs(dx)<dy){g=null;return}      // vertical: desplaza el navegador
-      if(a*b<=0){if(z>40)g=null;return}       // cada dedo para su lado
+      if(Math.max(Math.abs(dx),dy)<10)return;
+      if(Math.abs(dx)<1.5*dy){g=null;return}  // vertical: desplaza el navegador
       g.si=true}
     if(e.cancelable)e.preventDefault();
     g.dx=dx;mover(clamp(dx*.35,-48,48))},{passive:false});
-  document.addEventListener("touchend",()=>{const d=g?.si?g.dx:0;fin();if(Math.abs(d)>=50)move(d<0?1:-1)});
+  document.addEventListener("touchend",()=>{const d=g?.si?g.dx:0;fin();if(Math.abs(d)>=60)move(d<0?1:-1)});
   document.addEventListener("touchcancel",fin)
 })();
 /* Resaltado mínimo: comentarios, textos, números y palabras clave de C++, Python y consola */
@@ -315,7 +317,7 @@ function vConf(P){
     if(a==="imp"){try{const o=JSON.parse($("#imp",n).value);if(typeof o!=="object"||!o||!(Array.isArray(o.done)||o.v===3))throw 0;S=migrate(o);$("#vol").value=S.vol;Snd.setVol(S.vol);save();applyTheme();pintarMenu();toast(`Progreso importado: ${nDone()} temas confirmados.`);location.hash="inicio"}catch{toast("Ese texto no es un progreso válido. Copialo entero, desde la primera llave hasta la última.")}}
     if(a==="wipe"){if(!arm){arm=true;b.textContent="Confirmar: borrar todo";return}S=Object.assign(migrate({done:[],theme:S.theme}),S.menu===false&&{menu:false});S.last=1;$("#vol").value=S.vol;Snd.setVol(S.vol);save();toast("Progreso borrado.");location.hash="inicio"}};P.append(n)}
 
-const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["Dos dedos","En pantalla táctil, deslizar a la izquierda avanza y a la derecha retrocede"],["/","Buscar tema o término"],["M","Mostrar u ocultar el menú"],["F","Entrar o salir de pantalla completa"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
+const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["Un dedo","En pantalla táctil, deslizar a la izquierda avanza y a la derecha retrocede"],["/","Buscar tema o término"],["M","Mostrar u ocultar el menú"],["F","Entrar o salir de pantalla completa"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
 function atajos(){$("dialog.keys")?.remove();const d=el(`<dialog class="keys"><header><h2>Atajos de teclado</h2><button class="cl" type="button" aria-label="Cerrar">${ICON.x}</button></header><dl>${ATAJOS.map(([k,t])=>`<div><dt>${k}</dt><dd>${t}</dd></div>`).join("")}</dl></dialog>`);$(".cl",d).onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
 /* ---- eventos globales ---- */
 function applyTheme(){const t=S.theme||document.documentElement.dataset.theme;document.documentElement.dataset.theme=t}
