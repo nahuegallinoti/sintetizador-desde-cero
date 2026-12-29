@@ -57,6 +57,12 @@ def run(browser):
     page.evaluate("location.hash='leccion-3-1'")
     page.wait_for_function("lesson===3")
     assert page.evaluate("!!document.fullscreenElement")
+    page.evaluate("setStep(0)")
+    page.locator("#sig").click()
+    page.locator("#sig").click()
+    assert page.evaluate("stepN") == 2
+    page.locator("#ant").click()
+    assert page.evaluate("stepN") == 1
     page.keyboard.press("f")
     page.wait_for_function("!document.fullscreenElement && !document.documentElement.classList.contains('fs')")
     page.set_viewport_size({"width": 390, "height": 844})

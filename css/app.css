@@ -408,3 +408,11 @@ dialog.keys dt{font-weight:700}
 @media(max-width:860px){.fs.ipad .top{padding-left:84px}}
 @media(max-width:460px){.top{gap:2px}.top .icb{width:40px}.top .vol input{width:52px}}
 @media(max-width:380px){.top{padding-inline:6px}.top .vol input{width:36px}}
+
+/* Flechas de paso: ocupan el margen del contenido, sin taparlo */
+.flecha{--m:304px;--g:max(0px,(100vw - var(--m) - 1320px)/2);position:fixed;top:50%;z-index:14;width:30px;height:112px;margin-top:-34px;padding:0;display:grid;place-items:center;border:1px solid var(--ln);background:var(--sf);color:var(--accent);touch-action:manipulation}
+.flecha .ic{width:24px;height:24px}.flecha:hover{background:var(--wash)}
+.sin-menu .flecha{--m:0px}
+#ant{left:calc(var(--m) + var(--g));border-left:0;border-radius:0 12px 12px 0}#sig{right:var(--g);border-right:0;border-radius:12px 0 0 12px}
+@media(min-width:861px){.page:has(.nav [data-n]){padding-inline:38px}}
+@media(max-width:860px){.flecha{display:none}}

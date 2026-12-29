@@ -81,6 +81,7 @@ let page="inicio",lesson=null,stepN=0,open=new Set,query="";
 const ROUTES={inicio:["Inicio",vHome],laboratorio:["Laboratorio",vLabs],calculadoras:["Calculadoras",vCalc],repaso:["Repaso",vReview],glosario:["Glosario",vGloss],apuntes:["Apuntes y favoritos",vNotes],dudas:["Mis dudas",vFaq],ajustes:["Ajustes",vConf]};
 function dueCards(){const t=today(),r=[];for(const id in S.done){if(!Object.hasOwn(LEC,id))continue;evalOf(id).forEach((_,k)=>{const c=S.cards[id+"-"+k];if(!c||c.d<=t)r.push([+id,k,c])})}return r}
 function side(){
+  flechas();
   $("#links").innerHTML=[["laboratorio","Laboratorio"],["calculadoras","Calculadoras"],["repaso","Repaso"],["apuntes","Apuntes"],["dudas","Mis dudas"],["glosario","Glosario"],["ajustes","Ajustes"]].map(([k,l])=>`<a href="#${k}" class="${page===k?"cur":""}" ${page===k?'aria-current="page"':""}>${l}${k==="repaso"&&dueCards().length?`<b aria-label="preguntas pendientes">${Math.min(99,dueCards().length)}</b>`:""}</a>`).join("");
   const q=gk(query.trim());
   if(q){const L=TEMAS.filter(t=>String(t.id)===q||gk(t.title).includes(q)||searchStep(t.id,q)>=0),G=GLOSARIO.filter(([t,,a])=>gk(t+" "+(a||[]).join(" ")).includes(q)).slice(0,6);
@@ -171,6 +172,12 @@ function puente(id){
   const[need,hilo,meta]=PUENTES[id],lk=need.map(n=>`<a href="#leccion-${n}" class="${isDone(n)?"ok":""}">${isDone(n)?ICON.ok:`<b>${n}</b>`}${esc(TEMAS[n-1].title)}</a>`).join("");
   return el(`<section class="puente" aria-label="Antes de empezar"><p>${esc(nb(hilo))}</p><dl><div><dt>Al terminar vas a poder</dt><dd>${esc(nb(meta))}</dd></div>${lk?`<div><dt>Se apoya en</dt><dd class="lk">${lk}</dd></div>`:""}</dl></section>`)}
 function setStep(n){history.replaceState(null,"","#leccion-"+lesson+"-"+(n+1));stepN=n;vLesson();scrollTo({top:0});$("#page").focus({preventScroll:true})}
+/* Flechas fijas a los costados: cambian de paso sin bajar hasta el final. En pantallas angostas ya queda fija la barra de abajo */
+function flechas(){
+  for(const[id,d]of[["#ant",-1],["#sig",1]]){
+    const b=$(id);if(page!=="leccion"){b.hidden=true;continue}
+    const s=stepsOf(lesson)[stepN+d],t=TEMAS[lesson-1+d];b.hidden=!s&&!t;
+    if(!b.hidden){const l=(d<0?"Anterior: ":"Siguiente: ")+(s?s.t:"tema "+t.id+", "+t.title);b.setAttribute("aria-label",l);b.title=l}}}
 function move(d){const n=stepN+d,L=stepsOf(lesson).length;if(n<0){if(lesson>1)location.hash="leccion-"+(lesson-1)}else if(n>=L){if(lesson<59)location.hash="leccion-"+(lesson+1)}else setStep(n)}
 /* Resaltado mínimo: comentarios, textos, números y palabras clave de C++, Python y consola */
 const CLAVE=/^(?:const|int|float|bool|void|uint8_t|uint32_t|int8_t|if|else|for|while|return|struct|true|false|static|def|class|import|from|as|with|try|except|finally|raise|not|in|and|or|None|True|False|pass|self|sudo)$/;
@@ -289,6 +296,7 @@ angosta.addEventListener("change",()=>{$("#side").classList.remove("open");$("#s
 $("#fs").onclick=()=>Pant.cambiar();for(const e of["fullscreenchange","webkitfullscreenchange"])document.addEventListener(e,()=>Pant.pintar());
 // iPad: Safari dibuja su propia X arriba a la izquierda y se identifica como Mac
 document.documentElement.classList.toggle("ipad",/iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);pintarMenu();Pant.pintar();
+$("#ant").innerHTML=ICON.left;$("#sig").innerHTML=ICON.right;$("#ant").onclick=()=>move(-1);$("#sig").onclick=()=>move(1);
 $("#th").onclick=()=>{S.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";applyTheme();save()};
 $("#bm").onclick=()=>{S.bm=S.bm.includes(lesson)?S.bm.filter(x=>x!==lesson):[...S.bm,lesson];save();top_()};
 $("#nt").onclick=()=>{const o=$(".draw");if(o){o.remove();return}const id=lesson,d=el(`<aside class="draw" aria-label="Apuntes"><header><h3>${esc(TEMAS[id-1].title)}</h3><button class="cl" type="button" aria-label="Cerrar apuntes">${ICON.x}</button></header><textarea id="note" placeholder="Explicalo con tus palabras, como si se lo contaras a otro programador.">${esc(S.notes[id]||"")}</textarea><p class="note">Se guarda mientras escribís.</p></aside>`);$("textarea",d).oninput=e=>{S.notes[id]=e.target.value;save();if(lesson)top_()};$(".cl",d).onclick=()=>d.remove();document.body.append(d);$("textarea",d).focus()};
