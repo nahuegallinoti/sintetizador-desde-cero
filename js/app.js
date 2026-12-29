@@ -179,6 +179,28 @@ function flechas(){
     const s=stepsOf(lesson)[stepN+d],t=TEMAS[lesson-1+d];b.hidden=!s&&!t;
     if(!b.hidden){const l=(d<0?"Anterior: ":"Siguiente: ")+(s?s.t:"tema "+t.id+", "+t.title);b.setAttribute("aria-label",l);b.title=l}}}
 function move(d){const n=stepN+d,L=stepsOf(lesson).length;if(n<0){if(lesson>1)location.hash="leccion-"+(lesson-1)}else if(n>=L){if(lesson<59)location.hash="leccion-"+(lesson+1)}else setStep(n)}
+/* Deslizar con dos dedos: hacia la izquierda, paso siguiente; hacia la derecha, anterior.
+   Se decide apenas empiezan a moverse: si se separan o se juntan es zoom, y si van en vertical es desplazamiento. En ambos casos sigue el navegador */
+(()=>{
+  let g=null;const libre=".bsvg,input,select,textarea,.key,.wk,.bk,.draw,.side,dialog";
+  const medir=t=>{const[a,b]=t;return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}};
+  const mover=x=>{const P=$("#page");P.style.transform=x&&!calm()?`translateX(${x}px)`:""};
+  const fin=()=>{g=null;mover(0)};
+  document.addEventListener("touchstart",e=>{
+    fin();if(page!=="leccion"||e.touches.length!==2||$("dialog[open]")||[...e.touches].some(t=>t.target.closest?.(libre)))return;
+    g={...medir(e.touches),si:false,dx:0}},{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(!g||e.touches.length!==2)return;
+    const m=medir(e.touches),dx=m.x-g.x,dy=Math.abs(m.y-g.y),z=Math.abs(m.d-g.d);
+    if(!g.si){
+      if(Math.max(Math.abs(dx),dy,z)<6)return;
+      if(Math.abs(dx)<1.3*dy||Math.abs(dx)<1.3*z){g=null;return}
+      g.si=true}
+    if(e.cancelable)e.preventDefault();
+    g.dx=dx;mover(clamp(dx*.35,-48,48))},{passive:false});
+  document.addEventListener("touchend",()=>{const d=g?.si?g.dx:0;fin();if(Math.abs(d)>=60)move(d<0?1:-1)});
+  document.addEventListener("touchcancel",fin)
+})();
 /* Resaltado mínimo: comentarios, textos, números y palabras clave de C++, Python y consola */
 const CLAVE=/^(?:const|int|float|bool|void|uint8_t|uint32_t|int8_t|if|else|for|while|return|struct|true|false|static|def|class|import|from|as|with|try|except|finally|raise|not|in|and|or|None|True|False|pass|self|sudo)$/;
 const pinta=c=>c.replace(/(\/\/.*|(?<![\w"'])#(?!include|define).*)|("(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?f?\b)|([A-Za-z_]\w*)|[\s\S]/g,(m,com,str,num,w)=>com?`<i>${esc(com)}</i>`:str?`<span class="cs">${esc(str)}</span>`:num?`<span class="cn">${num}</span>`:w&&CLAVE.test(w)?`<span class="ck">${w}</span>`:esc(m));
@@ -285,7 +307,7 @@ function vConf(P){
     if(a==="imp"){try{const o=JSON.parse($("#imp",n).value);if(typeof o!=="object"||!o||!(Array.isArray(o.done)||o.v===3))throw 0;S=migrate(o);$("#vol").value=S.vol;Snd.setVol(S.vol);save();applyTheme();pintarMenu();toast(`Progreso importado: ${nDone()} temas confirmados.`);location.hash="inicio"}catch{toast("Ese texto no es un progreso válido. Copialo entero, desde la primera llave hasta la última.")}}
     if(a==="wipe"){if(!arm){arm=true;b.textContent="Confirmar: borrar todo";return}S=Object.assign(migrate({done:[],theme:S.theme}),S.menu===false&&{menu:false});S.last=1;$("#vol").value=S.vol;Snd.setVol(S.vol);save();toast("Progreso borrado.");location.hash="inicio"}};P.append(n)}
 
-const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["/","Buscar tema o término"],["M","Mostrar u ocultar el menú"],["F","Entrar o salir de pantalla completa"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
+const ATAJOS=[["← →","Paso anterior y siguiente de la lección"],["Dos dedos","En pantalla táctil, deslizar a la izquierda avanza y a la derecha retrocede"],["/","Buscar tema o término"],["M","Mostrar u ocultar el menú"],["F","Entrar o salir de pantalla completa"],["?","Ver esta lista"],["Esc","Cerrar paneles o soltar la herramienta de la placa"],["Flechas e Intro","Moverse por la placa y elegir un agujero"],["Supr","Quitar la pieza seleccionada"],["Ctrl+Z","Deshacer en la placa. Con Mayús, rehacer"]];
 function atajos(){$("dialog.keys")?.remove();const d=el(`<dialog class="keys"><header><h2>Atajos de teclado</h2><button class="cl" type="button" aria-label="Cerrar">${ICON.x}</button></header><dl>${ATAJOS.map(([k,t])=>`<div><dt>${k}</dt><dd>${t}</dd></div>`).join("")}</dl></dialog>`);$(".cl",d).onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
 /* ---- eventos globales ---- */
 function applyTheme(){const t=S.theme||document.documentElement.dataset.theme;document.documentElement.dataset.theme=t}

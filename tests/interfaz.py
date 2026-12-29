@@ -67,6 +67,32 @@ def run(browser):
     page.wait_for_function("!document.fullscreenElement && !document.documentElement.classList.contains('fs')")
     page.set_viewport_size({"width": 390, "height": 844})
 
+    # Gesto de dos dedos: horizontal cambia de paso; pellizco, vertical y toques sobre la placa no
+    tactil = browser.new_context(viewport={"width": 1024, "height": 768}, has_touch=True)
+    tab = tactil.new_page()
+    tab.route("https://fonts.**/*", lambda route: route.fulfill(status=200, content_type="text/css", body=""))
+    tab.goto((Path(__file__).resolve().parents[1] / "index.html").as_uri() + "#leccion-3-2")
+    tab.wait_for_function("lesson===3 && stepN===1")
+    cdp = tactil.new_cdp_session(tab)
+
+    def gesto(a, b, da, db):
+        def puntos(k):
+            return [{"x": p[0] + d[0] * k, "y": p[1] + d[1] * k, "id": i} for i, (p, d) in enumerate(((a, da), (b, db)))]
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": puntos(0)})
+        for k in range(1, 11):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": puntos(k / 10)})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        tab.wait_for_timeout(100)
+        return tab.evaluate("[stepN, $('#page').style.transform, visualViewport.scale]")
+
+    A, B = (500, 250), (600, 280)
+    assert gesto(A, B, (-150, 5), (-150, 8)) == [2, "", 1]
+    assert gesto(A, B, (150, 5), (150, 8)) == [1, "", 1]
+    assert gesto(A, B, (-30, 0), (-30, 0))[0] == 1
+    assert gesto(A, B, (0, -120), (0, -120))[0] == 1
+    assert gesto(A, B, (-120, 0), (120, 0))[0] == 1
+    tactil.close()
+
     # Placa: pista, colocar por coordenada, deshacer y rehacer
     page.evaluate("location.hash='montaje-proto'")
     page.locator("[data-g=hint]").click()
