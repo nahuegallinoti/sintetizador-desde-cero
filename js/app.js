@@ -180,25 +180,32 @@ function flechas(){
     if(!b.hidden){const l=(d<0?"Anterior: ":"Siguiente: ")+(s?s.t:"tema "+t.id+", "+t.title);b.setAttribute("aria-label",l);b.title=l}}}
 function move(d){const n=stepN+d,L=stepsOf(lesson).length;if(n<0){if(lesson>1)location.hash="leccion-"+(lesson-1)}else if(n>=L){if(lesson<59)location.hash="leccion-"+(lesson+1)}else setStep(n)}
 /* Deslizar con dos dedos: hacia la izquierda, paso siguiente; hacia la derecha, anterior.
-   Se decide apenas empiezan a moverse: si se separan o se juntan es zoom, y si van en vertical es desplazamiento. En ambos casos sigue el navegador */
+   Dentro de una lección el zoom del navegador se apaga (clase "gesto"), porque dos dedos nunca se mueven del todo parejos y competía con el gesto.
+   Si la página ya está ampliada, se deja el zoom para poder volver y el gesto espera */
 (()=>{
   let g=null;const libre=".bsvg,input,select,textarea,.key,.wk,.bk,.draw,.side,dialog";
   const medir=t=>{const[a,b]=t;return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}};
   const mover=x=>{const P=$("#page");P.style.transform=x&&!calm()?`translateX(${x}px)`:""};
+  const ampliada=()=>(window.visualViewport?.scale||1)>1.02;
+  const modo=()=>document.documentElement.classList.toggle("gesto",page==="leccion"&&!ampliada());
+  addEventListener("hashchange",modo);window.visualViewport?.addEventListener("resize",modo);setTimeout(modo);
+  document.addEventListener("gesturestart",e=>{if(page==="leccion"&&!ampliada())e.preventDefault()}); // Safari
   const fin=()=>{g=null;mover(0)};
   document.addEventListener("touchstart",e=>{
-    fin();if(page!=="leccion"||e.touches.length!==2||$("dialog[open]")||[...e.touches].some(t=>t.target.closest?.(libre)))return;
-    g={...medir(e.touches),si:false,dx:0}},{passive:true});
+    fin();if(page!=="leccion"||ampliada()||e.touches.length!==2||$("dialog[open]")||[...e.touches].some(t=>t.target.closest?.(libre)))return;
+    g={...medir(e.touches),si:false,dx:0,xs:[...e.touches].map(t=>t.clientX)}},{passive:true});
   document.addEventListener("touchmove",e=>{
     if(!g||e.touches.length!==2)return;
     const m=medir(e.touches),dx=m.x-g.x,dy=Math.abs(m.y-g.y),z=Math.abs(m.d-g.d);
     if(!g.si){
-      if(Math.max(Math.abs(dx),dy,z)<6)return;
-      if(Math.abs(dx)<1.3*dy||Math.abs(dx)<1.3*z){g=null;return}
+      if(Math.max(Math.abs(dx),dy,z)<12){if(e.cancelable)e.preventDefault();return}
+      const[a,b]=[...e.touches].map((t,i)=>t.clientX-g.xs[i]);
+      if(Math.abs(dx)<dy){g=null;return}      // vertical: desplaza el navegador
+      if(a*b<=0){if(z>40)g=null;return}       // cada dedo para su lado
       g.si=true}
     if(e.cancelable)e.preventDefault();
     g.dx=dx;mover(clamp(dx*.35,-48,48))},{passive:false});
-  document.addEventListener("touchend",()=>{const d=g?.si?g.dx:0;fin();if(Math.abs(d)>=60)move(d<0?1:-1)});
+  document.addEventListener("touchend",()=>{const d=g?.si?g.dx:0;fin();if(Math.abs(d)>=50)move(d<0?1:-1)});
   document.addEventListener("touchcancel",fin)
 })();
 /* Resaltado mínimo: comentarios, textos, números y palabras clave de C++, Python y consola */

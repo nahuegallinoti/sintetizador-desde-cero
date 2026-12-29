@@ -416,3 +416,6 @@ dialog.keys dt{font-weight:700}
 #ant{left:calc(var(--m) + var(--g));border-left:0;border-radius:0 12px 12px 0}#sig{right:var(--g);border-right:0;border-radius:12px 0 0 12px}
 @media(min-width:861px){.page:has(.nav [data-n]){padding-inline:38px}}
 @media(max-width:860px){.flecha{display:none}}
+
+/* En las lecciones, dos dedos cambian de paso: sin zoom del navegador */
+.gesto body,.gesto .app{touch-action:pan-x pan-y}
